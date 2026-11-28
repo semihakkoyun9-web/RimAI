@@ -1,0 +1,19 @@
+{
+  "name": "RimAI",
+  "short_name": "RimAI",
+  "description": "Obsidian Sıvı Cam Yapay Zeka ve Gizlilik Araç Kutusu",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04060c",
+  "theme_color": "#04060c",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

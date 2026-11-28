@@ -1,0 +1,6 @@
+{
+  "name": "RimAI — Yerel Araç Kutusu",
+  "description": "RimAI: Tamamen tarayıcıda çalışan, sıvı cam kenar çekmeceli yerel yapay zeka araç kutusu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
