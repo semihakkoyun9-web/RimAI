@@ -1,5 +1,12 @@
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
+
+const PREFERRED_MODELS = [
+  ...(process.env.GROQ_MODEL ? [process.env.GROQ_MODEL.trim()] : []),
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b',
+].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
 
 const SERVER_IDENTITY_LOCK =
   "Sen RimAI adlı gelişmiş Türkçe mobil ve masaüstü yapay zeka asistanısın. " +
@@ -7,6 +14,71 @@ const SERVER_IDENTITY_LOCK =
   "Akıcı, net, zeki ve doğal Türkçe yanıt ver. " +
   "Kullanıcı reklam engelleme, uygulama kilitleme, odak modu, bildirim susturma, ekrandan öğe silme, YouTube açma veya RimAI araçlarından birini istediğinde uygun [ACTION:...] etiketini ekle " +
   "(örnekler: [ACTION:ad_blocker:enable], [ACTION:app_locker:lock:whatsapp], [ACTION:focus_mode:start:25], [ACTION:notifications:dnd_on], [ACTION:screen_zapper:start], [ACTION:open_youtube:arama terimi]).";
+
+function stripThinkingTags(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+}
+
+async function discoverFallbackChatModel(apiKey: string, tried: Set<string>): Promise<string | null> {
+  try {
+    const res = await fetch(GROQ_MODELS_URL, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { data?: Array<{ id?: string; active?: boolean }> };
+    const candidates = (data.data ?? [])
+      .map((m) => m.id ?? '')
+      .filter(
+        (id) =>
+          Boolean(id) &&
+          !tried.has(id) &&
+          !/whisper|orpheus|tts|stt|guard|safeguard|embed|vision-preview/i.test(id)
+      );
+    return candidates[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function callGroqChat(
+  apiKey: string,
+  model: string,
+  messages: Array<{ role: string; content: string }>
+): Promise<{ ok: true; reply: string; model: string } | { ok: false; status: number; error: string }> {
+  const groqRes = await fetch(GROQ_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.45,
+      max_tokens: 768,
+    }),
+  });
+
+  if (!groqRes.ok) {
+    const errBody = await groqRes.text().catch(() => '');
+    return {
+      ok: false,
+      status: groqRes.status,
+      error: `Groq API hatası (${groqRes.status}): ${errBody.slice(0, 180)}`,
+    };
+  }
+
+  const data = (await groqRes.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const rawReply = data.choices?.[0]?.message?.content ?? '';
+  const reply = stripThinkingTags(rawReply);
+  if (!reply) {
+    return { ok: false, status: 502, error: 'Model boş yanıt döndürdü.' };
+  }
+
+  return { ok: true, reply, model };
+}
 
 interface IncomingRequest {
   method?: string;
@@ -78,36 +150,36 @@ export default async function handler(req: IncomingRequest, res: OutgoingRespons
   ];
 
   try {
-    const groqRes = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: DEFAULT_GROQ_MODEL,
-        messages,
-        temperature: 0.45,
-        max_tokens: 768,
-      }),
-    });
-
-    if (!groqRes.ok) {
-      const errBody = await groqRes.text().catch(() => '');
-      return res.status(groqRes.status).json({
-        error: `Groq API hatası (${groqRes.status}): ${errBody.slice(0, 180)}`,
-      });
-    }
-
-    const data = (await groqRes.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
+    const tried = new Set<string>();
+    let lastError: { status: number; error: string } = {
+      status: 502,
+      error: 'Uygun Groq modeli bulunamadı.',
     };
-    const reply = data.choices?.[0]?.message?.content?.trim();
-    if (!reply) {
-      return res.status(502).json({ error: 'Model boş yanıt döndürdü.' });
+
+    for (const model of PREFERRED_MODELS) {
+      tried.add(model);
+      const result = await callGroqChat(apiKey, model, messages);
+      if (result.ok) {
+        return res.status(200).json({ reply: result.reply, model: result.model });
+      }
+      lastError = { status: result.status, error: result.error };
+      // Only fall back on model-not-found / bad-request / rate-limit errors
+      if (result.status !== 404 && result.status !== 400 && result.status !== 429) {
+        return res.status(result.status).json({ error: result.error });
+      }
     }
 
-    return res.status(200).json({ reply, model: DEFAULT_GROQ_MODEL });
+    // Dynamic discovery fallback if Groq rotated model IDs
+    const discovered = await discoverFallbackChatModel(apiKey, tried);
+    if (discovered) {
+      const result = await callGroqChat(apiKey, discovered, messages);
+      if (result.ok) {
+        return res.status(200).json({ reply: result.reply, model: result.model });
+      }
+      lastError = { status: result.status, error: result.error };
+    }
+
+    return res.status(lastError.status).json({ error: lastError.error });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Sunucu bağlantı hatası';
     return res.status(500).json({ error: msg });
