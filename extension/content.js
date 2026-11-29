@@ -1,5 +1,9 @@
 (() => {
   if (window.__RIMAI_EXT_LOADED__) return;
+  // Don't show duplicate sidebar on RimAI's own full-screen web app
+  const isOwnRimAISite =
+    document.querySelector('meta[name="apple-mobile-web-app-title"][content="RimAI"]') !== null;
+  if (isOwnRimAISite) return;
   window.__RIMAI_EXT_LOADED__ = true;
 
   const ADMIN_EMAIL = 'semihakkoyun9@gmail.com';
