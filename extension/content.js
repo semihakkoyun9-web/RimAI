@@ -159,11 +159,16 @@
       position: fixed; top: 50%; transform: translateY(-50%);
       width: 360px; max-width: 90vw; height: 86vh; max-height: 760px;
       display: flex; flex-direction: column; overflow: hidden;
-      border-radius: 26px; color: #f8fafc;
-      background: linear-gradient(165deg, rgba(16, 22, 36, 0.92), rgba(7, 10, 18, 0.96));
-      backdrop-filter: blur(28px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      border-radius: 28px; color: #ffffff;
+      background: linear-gradient(160deg, rgba(14, 20, 36, 0.44), rgba(8, 12, 24, 0.56));
+      backdrop-filter: blur(30px) saturate(185%);
+      -webkit-backdrop-filter: blur(30px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.30);
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
       z-index: 2147483647;
     }
     .panel.right { right: 12px; }
@@ -197,9 +202,10 @@
 
     .body { flex: 1; overflow-y: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
     .card {
-      border-radius: 16px; padding: 12px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px; padding: 12px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
     .card-title { font-size: 12.5px; font-weight: 600; color: #fff; margin-bottom: 4px; }
     .card-desc { font-size: 11px; color: rgba(255, 255, 255, 0.62); line-height: 1.45; margin-bottom: 9px; }
