@@ -3,8 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Brain,
   Check,
+  ChevronDown,
   Cloud,
-  Code2,
   Copy,
   Download,
   FileArchive,
@@ -18,18 +18,22 @@ import {
   Mic,
   MicOff,
   Monitor,
+  Orbit,
   PanelLeftClose,
   PanelLeftOpen,
   Paperclip,
   Pencil,
   Pin,
   Plus,
+  Puzzle,
   RotateCcw,
   Search,
   Send,
   Settings,
   ShieldCheck,
   Sliders,
+  Smartphone,
+  Sparkles,
   Square,
   Trash2,
   User,
@@ -95,6 +99,41 @@ interface ChatThread {
   pinned?: boolean;
   messages: ChatMessage[];
 }
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+const RIM_MODELS: Array<{
+  id: RimAIPowerMode;
+  name: string;
+  shortName: string;
+  tagline: string;
+  accent: string;
+}> = [
+  {
+    id: 'fast',
+    name: 'Rim Spark',
+    shortName: 'Spark',
+    tagline: 'Hızlı & anlık yanıtlar',
+    accent: 'text-amber-300',
+  },
+  {
+    id: 'balanced',
+    name: 'Rim Nova',
+    shortName: 'Nova',
+    tagline: 'Dengeli zeka, kod & sohbet',
+    accent: 'text-cyan-300',
+  },
+  {
+    id: 'deep',
+    name: 'Rim Apex',
+    shortName: 'Apex',
+    tagline: 'Derin düşünme & pro analiz',
+    accent: 'text-indigo-300',
+  },
+];
 
 interface RimAIHostBridge {
   startOverlay: (side: string) => boolean;
@@ -258,9 +297,12 @@ export function GeminiChatWorkspace({
   const [webSearchMode, setWebSearchMode] = useState(false);
   const [liveVoiceMode, setLiveVoiceMode] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [deferredPwaPrompt, setDeferredPwaPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
+  const modelMenuRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const liveVoiceRef = useRef(false);
   const cloudHydratedRef = useRef(false);
@@ -271,7 +313,7 @@ export function GeminiChatWorkspace({
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
+  const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings' | 'extension' | 'pwa'>('none');
   const historySearchRef = useRef<HTMLInputElement>(null);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
@@ -400,8 +442,27 @@ export function GeminiChatWorkspace({
         window.setTimeout(() => historySearchRef.current?.focus(), 60);
       }
     };
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPwaPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onDocPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (plusMenuRef.current && target && !plusMenuRef.current.contains(target)) {
+        setPlusMenuOpen(false);
+      }
+      if (modelMenuRef.current && target && !modelMenuRef.current.contains(target)) {
+        setModelMenuOpen(false);
+      }
+    };
     window.addEventListener('keydown', onGlobalKey);
-    return () => window.removeEventListener('keydown', onGlobalKey);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    document.addEventListener('mousedown', onDocPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKey);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      document.removeEventListener('mousedown', onDocPointerDown);
+    };
   }, []);
 
   useEffect(() => {
@@ -1064,12 +1125,24 @@ export function GeminiChatWorkspace({
     }
   };
 
-  const powerBadgeLabel =
-    customization.powerMode === 'deep'
-      ? 'RimAI Derin Pro'
-      : customization.powerMode === 'fast'
-        ? 'RimAI Hızlı'
-        : 'RimAI Pro';
+  const activeRimModel =
+    RIM_MODELS.find((m) => m.id === customization.powerMode) ?? RIM_MODELS[1];
+
+  const handleInstallPwaClick = async () => {
+    if (deferredPwaPrompt) {
+      try {
+        await deferredPwaPrompt.prompt();
+        const choice = await deferredPwaPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          setDeferredPwaPrompt(null);
+          return;
+        }
+      } catch {
+        // fall through to manual guide modal
+      }
+    }
+    setActiveModal('pwa');
+  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-gradient-to-b from-[#081226]/95 via-[#070f20]/95 to-[#050b18]/98 border-r border-sky-400/18 text-white">
@@ -1400,292 +1473,245 @@ export function GeminiChatWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Desktop: Browser Extension Install Button */}
+            <button
+              type="button"
+              onClick={() => setActiveModal('extension')}
+              title="RimAI Chrome / Edge / Brave eklentisini ekle"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-sky-300/28 bg-sky-400/12 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 hover:border-cyan-300/45 transition-all"
+            >
+              <Puzzle className="h-3.5 w-3.5 text-cyan-300" />
+              <span>Eklentiyi Ekle</span>
+            </button>
+
+            {/* Mobile: PWA Install Button */}
+            <button
+              type="button"
+              onClick={handleInstallPwaClick}
+              title="RimAI uygulamasını ana ekrana kur (PWA)"
+              className="inline-flex md:hidden items-center gap-1.5 rounded-full border border-sky-300/28 bg-sky-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
+            >
+              <Smartphone className="h-3.5 w-3.5 text-cyan-300" />
+              <span>Uygulamayı Kur</span>
+            </button>
+
+            {/* Icon-only Live Voice Button */}
             <button
               type="button"
               onClick={handleToggleLiveVoice}
-              title={liveVoiceMode ? 'Canlı sesli sohbeti kapat' : 'Canlı sesli sohbeti başlat'}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+              title={liveVoiceMode ? 'Canlı sesli sohbeti kapat' : 'Canlı Sesli Sohbet'}
+              aria-label="Canlı Sesli Sohbet"
+              className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all ${
                 liveVoiceMode
-                  ? 'border-emerald-300/60 bg-emerald-500/25 text-emerald-100 animate-pulse'
-                  : 'border-white/12 bg-white/[0.05] text-sky-100/85 hover:bg-white/10'
+                  ? 'border-emerald-300/65 bg-emerald-500/25 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.45)] animate-pulse'
+                  : 'border-white/14 bg-white/[0.06] text-sky-100/85 hover:bg-sky-400/18 hover:border-cyan-300/40 hover:text-white'
               }`}
             >
-              <Headphones className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{liveVoiceMode ? 'Canlı Ses Açık' : 'Canlı Ses'}</span>
+              <Headphones className="h-4 w-4" />
             </button>
+
             {activeThread.messages.length > 0 && (
               <button
                 type="button"
                 onClick={handleExportThread}
                 title="Sohbeti Markdown (.md) olarak indir"
-                className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-sky-100/80 hover:bg-white/10"
+                aria-label="Sohbeti dışa aktar"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-sky-100/80 hover:bg-white/12 hover:text-white transition-all"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Dışa Aktar</span>
+                <Download className="h-4 w-4" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setActiveModal('settings')}
-              className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/12 px-3 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
-            >
-              <Zap className="h-3.5 w-3.5 text-cyan-300" />
-              <span>{powerBadgeLabel}</span>
-            </button>
           </div>
         </header>
 
-        <div className="no-scrollbar flex-1 overflow-y-auto px-4 pr-7 py-6">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-            {activeThread.messages.length === 0 ? (
-              <div className="mt-8 md:mt-14 flex flex-col items-center text-center gap-6 animate-msg-enter">
-                <div className="relative">
-                  <div className="absolute -inset-4 rounded-full bg-sky-500/30 blur-2xl" />
-                  <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(56,189,248,0.6)]" />
-                </div>
-                <div>
-                  <h1 className="text-2xl md:text-4xl font-extrabold tracking-[-0.03em] text-white">
-                    {getTurkishGreeting(user?.name)}, ben{' '}
-                    <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
-                      RimAI
-                    </span>
-                  </h1>
-                  <p className="mt-2 text-sm text-sky-100/65">
-                    Nasıl yardımcı olayım? Bir mod seç veya doğrudan yaz.
-                  </p>
-                </div>
-
-                {/* 4 Iconic Glass Action Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl mt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleSend('Python ile temiz ve modern bir uygulama örneği yaz')}
-                    className="group flex items-start gap-3 rounded-2xl border border-sky-400/25 bg-gradient-to-br from-sky-950/55 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(2,132,199,0.12)] transition-all hover:-translate-y-0.5 hover:border-cyan-300/50 hover:bg-sky-900/35"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-300/35 bg-cyan-400/15 text-cyan-300">
-                      <Code2 className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white">Kod Yaz & Hata Çöz</div>
-                      <div className="mt-0.5 text-[11px] text-sky-200/60">
-                        Renkli kod blokları ve tek tık kopyalama
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWebSearchMode(true);
-                      textareaRef.current?.focus();
-                    }}
-                    className="group flex items-start gap-3 rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950/35 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(16,185,129,0.10)] transition-all hover:-translate-y-0.5 hover:border-emerald-300/50 hover:bg-emerald-900/30"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-300/35 bg-emerald-400/15 text-emerald-300">
-                      <Globe className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white">Canlı İnternette Ara</div>
-                      <div className="mt-0.5 text-[11px] text-sky-200/60">
-                        Güncel döviz, haber ve anlık bilgi
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setImageGenMode(true);
-                      textareaRef.current?.focus();
-                    }}
-                    className="group flex items-start gap-3 rounded-2xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-950/35 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(217,70,239,0.10)] transition-all hover:-translate-y-0.5 hover:border-fuchsia-300/50 hover:bg-fuchsia-900/30"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-300">
-                      <ImagePlus className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white">Yapay Zeka Görsel Üret</div>
-                      <div className="mt-0.5 text-[11px] text-sky-200/60">
-                        Hayal ettiğin sahneyi anında çizdir
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="group flex items-start gap-3 rounded-2xl border border-blue-400/25 bg-gradient-to-br from-blue-950/45 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(59,130,246,0.12)] transition-all hover:-translate-y-0.5 hover:border-blue-300/50 hover:bg-blue-900/35"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-300/35 bg-blue-400/15 text-blue-300">
-                      <Paperclip className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white">Görsel, Video, PDF & ZIP</div>
-                      <div className="mt-0.5 text-[11px] text-sky-200/60">
-                        Dosya yükle veya Ctrl+V ile yapıştır
-                      </div>
-                    </div>
-                  </button>
-                </div>
+        <div
+          className={`flex-1 flex flex-col min-h-0 ${
+            activeThread.messages.length === 0 ? 'justify-center pb-14 md:pb-20' : ''
+          }`}
+        >
+          {activeThread.messages.length === 0 ? (
+            <div className="px-4 pb-7 flex flex-col items-center text-center gap-4 animate-msg-enter">
+              <div className="relative">
+                <div className="absolute -inset-4 rounded-full bg-sky-500/30 blur-2xl" />
+                <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(56,189,248,0.65)]" />
               </div>
-            ) : (
-              activeThread.messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`animate-msg-enter flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  {msg.role === 'assistant' && (
-                    <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.4)]" />
-                  )}
-                  <div className={`max-w-[86%] flex flex-col gap-1.5 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                    <div
-                      className={`w-full rounded-2xl px-4 py-3 ${
-                        msg.role === 'user'
-                          ? 'bg-gradient-to-br from-sky-500/45 to-blue-600/45 border border-sky-300/45 text-white text-sm leading-relaxed whitespace-pre-wrap shadow-[0_6px_24px_rgba(14,165,233,0.22)]'
-                          : 'bg-sky-950/45 border border-sky-300/22 text-white/95'
-                      }`}
-                    >
-                      {msg.attachmentPreviewUrl && (
-                        <img
-                          src={msg.attachmentPreviewUrl}
-                          alt={msg.attachmentName || 'Eklenen görsel'}
-                          className="mb-2 max-h-56 rounded-xl border border-white/15 object-contain"
-                        />
-                      )}
-                      {msg.attachmentName && !msg.attachmentPreviewUrl && (
-                        <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-sky-100">
-                          {msg.attachmentType === 'zip' ? (
-                            <FileArchive className="h-3.5 w-3.5 text-amber-300" />
-                          ) : (
-                            <FileText className="h-3.5 w-3.5 text-cyan-300" />
-                          )}
-                          <span>{msg.attachmentName}</span>
-                        </div>
-                      )}
-                      {msg.usedWebSearch && (
-                        <div className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-300/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                          <Globe className="h-3 w-3" />
-                          <span>Canlı İnternet</span>
-                        </div>
-                      )}
-                      {msg.role === 'assistant' ? (
-                        msg.content ? (
-                          <div>
-                            <ChatMessageRenderer content={msg.content} />
-                            {isSending &&
-                              msg.id === activeThread.messages[activeThread.messages.length - 1]?.id && (
-                                <span
-                                  aria-hidden="true"
-                                  className="animate-typing-cursor inline-block ml-1 h-4 w-1.5 rounded-sm bg-cyan-300 align-middle"
-                                />
-                              )}
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-sky-200/80">
-                            <span>RimAI yazıyor</span>
-                            <span className="animate-typing-cursor inline-block h-3.5 w-1.5 rounded-sm bg-cyan-300" />
-                          </span>
-                        )
-                      ) : (
-                        <div>{msg.content}</div>
-                      )}
-                      {msg.generatedImageUrl && (
-                        <div className="mt-3 flex flex-col gap-2">
-                          <img
-                            src={msg.generatedImageUrl}
-                            alt="RimAI tarafından üretilen görsel"
-                            className="w-full max-w-md rounded-2xl border border-sky-300/30 bg-black/30 object-cover shadow-lg"
-                          />
-                          <a
-                            href={msg.generatedImageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            download="rimai-gorsel.png"
-                            className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-sky-300/35 bg-sky-400/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-400/30"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            Görseli Aç / İndir
-                          </a>
-                        </div>
-                      )}
-                      <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
-                        {msg.timestamp}
-                      </div>
-                    </div>
-
-                    {msg.role === 'assistant' && !msg.guardBlocked && Boolean(msg.content) && (
-                      <div className="flex items-center gap-1 px-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyMessage(msg)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
-                        >
-                          {copiedMsgId === msg.id ? (
-                            <>
-                              <Check className="h-3 w-3 text-emerald-300" />
-                              <span>Kopyalandı</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" />
-                              <span>Kopyala</span>
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRegenerate(msg.id)}
-                          disabled={isSending}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors disabled:opacity-40"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                          <span>Yeniden Üret</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSpeakMessage(msg)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
-                        >
-                          {speakingMsgId === msg.id ? (
-                            <>
-                              <VolumeX className="h-3 w-3 text-rose-300" />
-                              <span>Sustur</span>
-                            </>
-                          ) : (
-                            <>
-                              <Volume2 className="h-3 w-3" />
-                              <span>Dinle</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
+              <div>
+                <h1 className="text-2xl md:text-4xl font-extrabold tracking-[-0.03em] text-white">
+                  {getTurkishGreeting(user?.name)}, ben{' '}
+                  <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
+                    RimAI
+                  </span>
+                </h1>
+                <p className="mt-2 text-sm text-sky-100/60">
+                  Nasıl yardımcı olayım?
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="no-scrollbar flex-1 overflow-y-auto px-4 pr-7 py-6">
+              <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+                {activeThread.messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`animate-msg-enter flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  >
+                    {msg.role === 'assistant' && (
+                      <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.4)]" />
                     )}
+                    <div className={`max-w-[86%] flex flex-col gap-1.5 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                      <div
+                        className={`w-full rounded-2xl px-4 py-3 ${
+                          msg.role === 'user'
+                            ? 'bg-gradient-to-br from-sky-500/45 to-blue-600/45 border border-sky-300/45 text-white text-sm leading-relaxed whitespace-pre-wrap shadow-[0_6px_24px_rgba(14,165,233,0.22)]'
+                            : 'bg-sky-950/45 border border-sky-300/22 text-white/95'
+                        }`}
+                      >
+                        {msg.attachmentPreviewUrl && (
+                          <img
+                            src={msg.attachmentPreviewUrl}
+                            alt={msg.attachmentName || 'Eklenen görsel'}
+                            className="mb-2 max-h-56 rounded-xl border border-white/15 object-contain"
+                          />
+                        )}
+                        {msg.attachmentName && !msg.attachmentPreviewUrl && (
+                          <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-sky-100">
+                            {msg.attachmentType === 'zip' ? (
+                              <FileArchive className="h-3.5 w-3.5 text-amber-300" />
+                            ) : (
+                              <FileText className="h-3.5 w-3.5 text-cyan-300" />
+                            )}
+                            <span>{msg.attachmentName}</span>
+                          </div>
+                        )}
+                        {msg.usedWebSearch && (
+                          <div className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-300/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                            <Globe className="h-3 w-3" />
+                            <span>Canlı İnternet</span>
+                          </div>
+                        )}
+                        {msg.role === 'assistant' ? (
+                          msg.content ? (
+                            <div>
+                              <ChatMessageRenderer content={msg.content} />
+                              {isSending &&
+                                msg.id === activeThread.messages[activeThread.messages.length - 1]?.id && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="animate-typing-cursor inline-block ml-1 h-4 w-1.5 rounded-sm bg-cyan-300 align-middle"
+                                  />
+                                )}
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-xs text-sky-200/80">
+                              <span>RimAI yazıyor</span>
+                              <span className="animate-typing-cursor inline-block h-3.5 w-1.5 rounded-sm bg-cyan-300" />
+                            </span>
+                          )
+                        ) : (
+                          <div>{msg.content}</div>
+                        )}
+                        {msg.generatedImageUrl && (
+                          <div className="mt-3 flex flex-col gap-2">
+                            <img
+                              src={msg.generatedImageUrl}
+                              alt="RimAI tarafından üretilen görsel"
+                              className="w-full max-w-md rounded-2xl border border-sky-300/30 bg-black/30 object-cover shadow-lg"
+                            />
+                            <a
+                              href={msg.generatedImageUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download="rimai-gorsel.png"
+                              className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-sky-300/35 bg-sky-400/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-400/30"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              Görseli Aç / İndir
+                            </a>
+                          </div>
+                        )}
+                        <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
+                          {msg.timestamp}
+                        </div>
+                      </div>
+
+                      {msg.role === 'assistant' && !msg.guardBlocked && Boolean(msg.content) && (
+                        <div className="flex items-center gap-1 px-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMessage(msg)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
+                          >
+                            {copiedMsgId === msg.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-300" />
+                                <span>Kopyalandı</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>Kopyala</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRegenerate(msg.id)}
+                            disabled={isSending}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors disabled:opacity-40"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>Yeniden Üret</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSpeakMessage(msg)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
+                          >
+                            {speakingMsgId === msg.id ? (
+                              <>
+                                <VolumeX className="h-3 w-3 text-rose-300" />
+                                <span>Sustur</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3 w-3" />
+                                <span>Dinle</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
+                ))}
 
-            {isSending && activeThread.messages[activeThread.messages.length - 1]?.role !== 'assistant' && (
-              <div className="flex items-center gap-3">
-                <RimAILogo className="h-8 w-8 shrink-0 animate-pulse" />
-                <div className="rounded-2xl border border-sky-300/25 bg-sky-950/40 px-4 py-3 text-xs text-sky-200/80">
-                  RimAI hazırlıyor...
-                </div>
+                {isSending && activeThread.messages[activeThread.messages.length - 1]?.role !== 'assistant' && (
+                  <div className="flex items-center gap-3">
+                    <RimAILogo className="h-8 w-8 shrink-0 animate-pulse" />
+                    <div className="rounded-2xl border border-sky-300/25 bg-sky-950/40 px-4 py-3 text-xs text-sky-200/80">
+                      RimAI hazırlıyor...
+                    </div>
+                  </div>
+                )}
+
+                {errorMsg && (
+                  <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs text-rose-100">
+                    {errorMsg}
+                  </div>
+                )}
+                <div ref={endRef} />
               </div>
-            )}
+            </div>
+          )}
 
-            {errorMsg && (
-              <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs text-rose-100">
-                {errorMsg}
-              </div>
-            )}
-            <div ref={endRef} />
-          </div>
-        </div>
-
-        {/* Smart Multi-line Input + Attachments (Image/PDF/ZIP) + Image Gen + Voice Mic */}
-        <div className="shrink-0 px-4 pb-5 pt-2">
-          <div className="mx-auto w-full max-w-3xl flex flex-col gap-2">
+          {/* Smart Multi-line Input + Orbiting Beam + Floating Sparkles + Rim Model Picker */}
+          <div className="shrink-0 px-4 pb-5 pt-1">
+            <div className="mx-auto w-full max-w-3xl flex flex-col gap-2">
+              {activeThread.messages.length === 0 && errorMsg && (
+                <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs text-rose-100">
+                  {errorMsg}
+                </div>
+              )}
             {/* Active Attachment Preview Chip, Web Search, or Image Gen Banner */}
             {(attachment || isParsingFile || imageGenMode || webSearchMode) && (
               <div className="flex flex-wrap items-center gap-2 px-1">
@@ -1753,13 +1779,56 @@ export function GeminiChatWorkspace({
             )}
 
             <div className="relative w-full">
-              {/* Living breathing Gemini-style luminous blue halo around chat input */}
+              {/* Flowing multi-layer luminous wave aura */}
               <div
                 aria-hidden="true"
-                className={`animate-halo pointer-events-none absolute -inset-1 rounded-[28px] bg-gradient-to-r from-cyan-400/35 via-sky-500/40 to-blue-600/35 transition-opacity duration-500 ${
-                  isSending ? 'opacity-95' : 'opacity-55'
+                className={`rim-wave-aura pointer-events-none absolute -inset-2 rounded-[30px] blur-xl transition-opacity duration-500 ${
+                  isSending ? 'opacity-95' : 'opacity-65'
                 }`}
               />
+
+              {/* Rotating conic energy beam tracing around the chat bubble perimeter */}
+              <div
+                aria-hidden="true"
+                className={`rim-orbit-beam pointer-events-none absolute -inset-[1.5px] rounded-[26px] opacity-90 ${
+                  isSending ? 'rim-orbit-beam-fast opacity-100' : ''
+                }`}
+              />
+
+              {/* Floating animated 4-point sparkles & cosmic particles around the chat bubble */}
+              <div aria-hidden="true" className="pointer-events-none absolute -inset-5 overflow-visible">
+                <span
+                  className="animate-sparkle-float absolute -top-1 left-[8%] text-[11px] text-cyan-200 drop-shadow-[0_0_8px_rgba(103,232,249,0.95)]"
+                  style={{ '--spark-dur': '3.8s', '--spark-delay': '0s' } as React.CSSProperties}
+                >
+                  ✦
+                </span>
+                <span
+                  className="animate-sparkle-float-alt absolute -top-2 right-[14%] text-[13px] text-white/95 drop-shadow-[0_0_10px_rgba(186,230,253,0.95)]"
+                  style={{ '--spark-dur': '4.6s', '--spark-delay': '0.9s' } as React.CSSProperties}
+                >
+                  ✦
+                </span>
+                <span
+                  className="animate-sparkle-float absolute top-1/2 -left-1.5 h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.95)]"
+                  style={{ '--spark-dur': '3.4s', '--spark-delay': '0.4s' } as React.CSSProperties}
+                />
+                <span
+                  className="animate-sparkle-float-alt absolute top-1/3 -right-1.5 h-2 w-2 rounded-full bg-sky-200 shadow-[0_0_12px_rgba(186,230,253,0.95)]"
+                  style={{ '--spark-dur': '4.3s', '--spark-delay': '1.4s' } as React.CSSProperties}
+                />
+                <span
+                  className="animate-sparkle-float absolute -bottom-1.5 left-[26%] text-[10px] text-sky-300 drop-shadow-[0_0_8px_rgba(56,189,248,0.9)]"
+                  style={{ '--spark-dur': '5.0s', '--spark-delay': '1.8s' } as React.CSSProperties}
+                >
+                  ✦
+                </span>
+                <span
+                  className="animate-sparkle-float-alt absolute -bottom-1 right-[24%] h-1.5 w-1.5 rounded-full bg-white/90 shadow-[0_0_10px_rgba(255,255,255,0.9)]"
+                  style={{ '--spark-dur': '3.9s', '--spark-delay': '0.7s' } as React.CSSProperties}
+                />
+              </div>
+
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1771,10 +1840,10 @@ export function GeminiChatWorkspace({
                 }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
-                className={`relative flex w-full items-center gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.20),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all ${
+                className={`relative flex w-full items-center gap-1.5 sm:gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all ${
                   isDragOver
-                    ? 'border-cyan-300 bg-sky-900/60 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
-                    : 'border-white/20 bg-[#0b162b]/88 focus-within:border-cyan-200/75'
+                    ? 'border-cyan-300 bg-sky-900/75 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
+                    : 'border-sky-200/18 bg-[#081224]/94 focus-within:border-cyan-200/65'
                 }`}
               >
               <input
@@ -1901,6 +1970,77 @@ export function GeminiChatWorkspace({
                 }
                 className="flex-1 resize-none bg-transparent py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
               />
+              {/* RimAI Model Picker (Rim Spark / Rim Nova / Rim Apex) — Left of Microphone */}
+              <div ref={modelMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setModelMenuOpen((prev) => !prev)}
+                  title={`Aktif model: ${activeRimModel.name}`}
+                  aria-expanded={modelMenuOpen}
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/10 px-2.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/20 hover:border-cyan-300/45 transition-all"
+                >
+                  {activeRimModel.id === 'fast' ? (
+                    <Zap className="h-3.5 w-3.5 text-amber-300" />
+                  ) : activeRimModel.id === 'deep' ? (
+                    <Orbit className="h-3.5 w-3.5 text-indigo-300" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
+                  )}
+                  <span className="hidden sm:inline">{activeRimModel.name}</span>
+                  <span className="sm:hidden">{activeRimModel.shortName}</span>
+                  <ChevronDown className={`h-3 w-3 text-sky-200/70 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {modelMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.94 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.94 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                      className="absolute bottom-12 right-0 z-50 w-60 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.7)] backdrop-blur-xl flex flex-col gap-1"
+                    >
+                      <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-sky-200/50">
+                        RimAI Model Seçimi
+                      </div>
+                      {RIM_MODELS.map((m) => {
+                        const selected = customization.powerMode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              updateCustomization({ powerMode: m.id });
+                              setModelMenuOpen(false);
+                            }}
+                            className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all ${
+                              selected
+                                ? 'bg-sky-400/22 border border-cyan-300/40 text-white'
+                                : 'border border-transparent text-white/85 hover:bg-white/[0.07]'
+                            }`}
+                          >
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]">
+                              {m.id === 'fast' ? (
+                                <Zap className={`h-3.5 w-3.5 ${m.accent}`} />
+                              ) : m.id === 'deep' ? (
+                                <Orbit className={`h-3.5 w-3.5 ${m.accent}`} />
+                              ) : (
+                                <Sparkles className={`h-3.5 w-3.5 ${m.accent}`} />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold leading-tight">{m.name}</div>
+                              <div className="text-[10px] text-sky-200/60 truncate">{m.tagline}</div>
+                            </div>
+                            {selected && <Check className="h-3.5 w-3.5 text-cyan-300 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
               <button
                 type="button"
                 onClick={handleToggleVoiceInput}
@@ -1937,6 +2077,7 @@ export function GeminiChatWorkspace({
             </form>
             </div>
           </div>
+        </div>
         </div>
       </div>
 
@@ -2209,13 +2350,7 @@ export function GeminiChatWorkspace({
                 <span>Güçlendirme Modu</span>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'fast', label: 'Hızlı', desc: 'Seri & kısa' },
-                    { id: 'balanced', label: 'Dengeli', desc: 'Akıcı standart' },
-                    { id: 'deep', label: 'Derin Pro', desc: 'Kapsamlı analiz' },
-                  ] as Array<{ id: RimAIPowerMode; label: string; desc: string }>
-                ).map((m) => (
+                {RIM_MODELS.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -2226,8 +2361,8 @@ export function GeminiChatWorkspace({
                         : 'border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.08]'
                     }`}
                   >
-                    <div className="text-xs font-bold">{m.label}</div>
-                    <div className="text-[10px] text-sky-200/65">{m.desc}</div>
+                    <div className="text-xs font-bold">{m.name}</div>
+                    <div className="text-[10px] text-sky-200/65">{m.tagline}</div>
                   </button>
                 ))}
               </div>
@@ -2388,6 +2523,115 @@ export function GeminiChatWorkspace({
                 {settingsSavedNote}
               </p>
             )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* DESKTOP BROWSER EXTENSION INSTALL MODAL */}
+      <AnimatePresence>
+        {activeModal === 'extension' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setActiveModal('none')}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 14 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border border-sky-300/28 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <Puzzle className="h-4 w-4 text-cyan-300" />
+                  <h2 className="text-sm font-bold">RimAI Tarayıcı Eklentisi</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveModal('none')}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.07] text-white/75 hover:bg-white/15"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <p className="text-xs leading-relaxed text-sky-100/80">
+                RimAI&apos;yi tüm web sitelerinin üzerinde (YouTube, haber siteleri, sosyal medya) cam yan panel olarak kullanmak için Chrome, Edge veya Brave&apos;e tek adımda ekle.
+              </p>
+
+              <a
+                href="/rimai-extension.zip"
+                download="rimai-extension.zip"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 py-2.5 text-xs font-bold text-slate-950 shadow-[0_6px_22px_rgba(56,189,248,0.4)] hover:brightness-110 transition-all"
+              >
+                <Download className="h-4 w-4" />
+                <span>RimAI Eklentisini İndir (.zip)</span>
+              </a>
+
+              <div className="rounded-2xl border border-sky-300/18 bg-sky-950/35 p-3.5 text-[11px] text-sky-100/80 flex flex-col gap-2">
+                <div className="font-bold text-white">30 Saniyede Kurulum:</div>
+                <div>1. İndirdiğin <span className="font-mono text-cyan-200">rimai-extension.zip</span> dosyasını bir klasöre çıkar.</div>
+                <div>2. Tarayıcıda <span className="font-mono text-cyan-200">chrome://extensions</span> (veya <span className="font-mono text-cyan-200">edge://extensions</span>) adresini aç.</div>
+                <div>3. Sağ üstten <strong>Geliştirici Modu</strong>&apos;nu aç → <strong>Paketlenmemiş öğe yükle</strong> butonuna basıp çıkardığın klasörü seç.</div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* MOBILE PWA INSTALL MODAL */}
+      <AnimatePresence>
+        {activeModal === 'pwa' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setActiveModal('none')}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 14 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl border border-sky-300/28 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2">
+                  <Smartphone className="h-4 w-4 text-cyan-300" />
+                  <h2 className="text-sm font-bold">RimAI Uygulamasını Kur (PWA)</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveModal('none')}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.07] text-white/75 hover:bg-white/15"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <p className="text-xs leading-relaxed text-sky-100/80">
+                RimAI&apos;yi telefonunun ana ekranına tam ekran uygulama olarak ekleyip tek dokunuşla açabilirsin.
+              </p>
+
+              <div className="rounded-2xl border border-sky-300/18 bg-sky-950/35 p-3.5 text-[11px] text-sky-100/85 flex flex-col gap-2.5">
+                <div>
+                  <div className="font-bold text-cyan-200">Android (Chrome / Edge):</div>
+                  <div>Sağ üstteki <strong>⋮</strong> menüsüne dokun → <strong>Uygulamayı yükle</strong> veya <strong>Ana ekrana ekle</strong> seç.</div>
+                </div>
+                <div className="border-t border-white/10 pt-2">
+                  <div className="font-bold text-cyan-200">iPhone / iPad (Safari):</div>
+                  <div>Alt ortadaki <strong>Paylaş</strong> ikonuna dokun → <strong>Ana Ekrana Ekle</strong> seç.</div>
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         )}

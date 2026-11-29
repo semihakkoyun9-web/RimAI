@@ -210,12 +210,105 @@
   animation: cursor-blink 0.85s steps(2, start) infinite;
 }
 
+/* Orbiting luminous beam around chat composer bubble */
+@property --rim-orbit-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rim-orbit-spin {
+  to {
+    --rim-orbit-angle: 360deg;
+  }
+}
+
+@keyframes rim-wave-slide {
+  0%, 100% {
+    background-position: 0% 50%;
+    opacity: 0.45;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 0.82;
+  }
+}
+
+@keyframes rim-sparkle-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.75) rotate(0deg);
+    opacity: 0.25;
+  }
+  45% {
+    transform: translate3d(4px, -9px, 0) scale(1.22) rotate(28deg);
+    opacity: 0.95;
+  }
+  80% {
+    transform: translate3d(-3px, -4px, 0) scale(0.9) rotate(55deg);
+    opacity: 0.55;
+  }
+}
+
+@keyframes rim-sparkle-float-alt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.8) rotate(0deg);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translate3d(-6px, 8px, 0) scale(1.18) rotate(-32deg);
+    opacity: 0.9;
+  }
+}
+
+.rim-orbit-beam {
+  background: conic-gradient(
+    from var(--rim-orbit-angle),
+    transparent 0deg,
+    transparent 215deg,
+    rgba(56, 189, 248, 0.55) 260deg,
+    rgba(240, 249, 255, 0.95) 295deg,
+    rgba(34, 211, 238, 0.85) 320deg,
+    rgba(59, 130, 246, 0.45) 342deg,
+    transparent 360deg
+  );
+  animation: rim-orbit-spin 5.5s linear infinite;
+}
+
+.rim-orbit-beam-fast {
+  animation-duration: 2.2s;
+}
+
+.rim-wave-aura {
+  background: linear-gradient(
+    110deg,
+    rgba(56, 189, 248, 0.22),
+    rgba(125, 211, 252, 0.42),
+    rgba(240, 249, 255, 0.28),
+    rgba(59, 130, 246, 0.35),
+    rgba(34, 211, 238, 0.22)
+  );
+  background-size: 240% 240%;
+  animation: rim-wave-slide 6s ease-in-out infinite;
+}
+
+.animate-sparkle-float {
+  animation: rim-sparkle-float var(--spark-dur, 4.2s) ease-in-out var(--spark-delay, 0s) infinite;
+}
+
+.animate-sparkle-float-alt {
+  animation: rim-sparkle-float-alt var(--spark-dur, 5.1s) ease-in-out var(--spark-delay, 0s) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-aurora,
   .animate-aurora-alt,
   .animate-star,
   .animate-halo,
-  .animate-orb-breathe {
+  .animate-orb-breathe,
+  .rim-orbit-beam,
+  .rim-wave-aura,
+  .animate-sparkle-float,
+  .animate-sparkle-float-alt {
     animation: none;
   }
 }
