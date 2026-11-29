@@ -31,16 +31,17 @@ export function AmbientStarfield() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 overflow-hidden select-none"
     >
-      {/* Living breathing blue / cyan aurora clouds */}
-      <div className="animate-aurora absolute -top-32 left-1/4 h-[460px] w-[520px] rounded-full bg-sky-500/18 blur-[120px]" />
-      <div className="animate-aurora-alt absolute bottom-0 right-1/5 h-[420px] w-[480px] rounded-full bg-blue-600/16 blur-[130px]" />
-      <div className="animate-aurora absolute top-1/2 -left-24 h-[320px] w-[360px] rounded-full bg-cyan-400/10 blur-[110px]" />
+      {/* Living breathing blue / cyan aurora clouds + subtle icy-white logo sheen */}
+      <div className="animate-aurora absolute -top-28 left-1/4 h-[460px] w-[520px] rounded-full bg-sky-400/20 blur-[120px]" />
+      <div className="animate-aurora-alt absolute top-1/4 left-1/2 -translate-x-1/2 h-[300px] w-[420px] rounded-full bg-white/[0.055] blur-[110px]" />
+      <div className="animate-aurora-alt absolute bottom-0 right-1/5 h-[420px] w-[480px] rounded-full bg-blue-500/18 blur-[130px]" />
+      <div className="animate-aurora absolute top-1/2 -left-24 h-[320px] w-[360px] rounded-full bg-cyan-300/14 blur-[110px]" />
 
       {/* Gentle twinkling deep-space stars */}
       {STARS.map((s, idx) => (
         <span
           key={idx}
-          className="animate-star absolute rounded-full bg-cyan-100 shadow-[0_0_8px_rgba(125,211,252,0.85)]"
+          className="animate-star absolute rounded-full bg-white/90 shadow-[0_0_9px_rgba(224,242,254,0.9)]"
           style={
             {
               left: `${s.x}%`,

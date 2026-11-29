@@ -1225,7 +1225,7 @@ export function GeminiChatWorkspace({
   );
 
   return (
-    <div className="relative flex h-dvh w-screen overflow-hidden bg-[#040915] text-white">
+    <div className="relative flex h-dvh w-screen overflow-hidden bg-[#070f1f] text-white">
       <AmbientStarfield />
 
       {/* Desktop Collapsible Left Sidebar (Spring Animated Width) */}
@@ -1713,10 +1713,10 @@ export function GeminiChatWorkspace({
                 }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
-                className={`relative flex w-full items-center gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.18)] transition-all ${
+                className={`relative flex w-full items-center gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.20),inset_0_1px_0_rgba(255,255,255,0.16)] transition-all ${
                   isDragOver
                     ? 'border-cyan-300 bg-sky-900/60 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
-                    : 'border-sky-400/35 bg-[#071122]/92 focus-within:border-cyan-300/75'
+                    : 'border-white/20 bg-[#0b162b]/88 focus-within:border-cyan-200/75'
                 }`}
               >
               <input
