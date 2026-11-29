@@ -99,12 +99,12 @@
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .handle {
       position: fixed; top: 50%; transform: translateY(-50%);
-      width: 12px; height: 92px; cursor: pointer;
+      width: 16px; height: 96px; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      background: rgba(14, 20, 34, 0.78);
+      background: rgba(14, 22, 38, 0.88);
       backdrop-filter: blur(18px);
-      border: 1px solid rgba(125, 211, 252, 0.4);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 14px rgba(56, 189, 248, 0.35);
       transition: all 0.2s ease;
       z-index: 2147483647;
     }
@@ -672,6 +672,9 @@
   chrome.runtime?.onMessage?.addListener((msg) => {
     if (msg?.type === 'RIMAI_TOGGLE_PANEL') {
       state.open = !state.open;
+      render();
+    } else if (msg?.type === 'RIMAI_OPEN_PANEL') {
+      state.open = true;
       render();
     }
   });

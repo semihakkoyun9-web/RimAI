@@ -1,11 +1,27 @@
 const DEFAULT_API_URL = 'https://rim-ai.vercel.app/api/chat';
+const DEFAULT_APP_URL = 'https://rim-ai.vercel.app';
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;
+  const url = tab.url || '';
+  if (!url || url.startsWith('chrome://') || url.startsWith('edge://') || url.startsWith('about:')) {
+    chrome.tabs.create({ url: DEFAULT_APP_URL });
+    return;
+  }
   try {
     await chrome.tabs.sendMessage(tab.id, { type: 'RIMAI_TOGGLE_PANEL' });
   } catch {
-    // Ignore restricted chrome:// pages
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['content.js'],
+      });
+      setTimeout(() => {
+        chrome.tabs.sendMessage(tab.id, { type: 'RIMAI_OPEN_PANEL' }).catch(() => {});
+      }, 120);
+    } catch {
+      chrome.tabs.create({ url: DEFAULT_APP_URL });
+    }
   }
 });
 

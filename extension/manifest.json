@@ -3,11 +3,9 @@
   "name": "RimAI — Akıllı Kenar Çubuğu & Yapay Zeka",
   "version": "1.0.0",
   "description": "Tüm web sitelerinde çalışan Obsidian Liquid Glass kenar çubuğu, gerçek Ekrandan Öğe Silici (Zapper), reklam temizleyici ve RimAI yapay zeka asistanı.",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": [
-    "https://*.vercel.app/*",
-    "https://*.hf.space/*",
-    "http://localhost/*"
+    "<all_urls>"
   ],
   "icons": {
     "128": "icon128.png"
