@@ -1,0 +1,54 @@
+const DEFAULT_API_URL = 'https://rim-ai.vercel.app/api/chat';
+
+chrome.action.onClicked.addListener(async (tab) => {
+  if (!tab.id) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'RIMAI_TOGGLE_PANEL' });
+  } catch {
+    // Ignore restricted chrome:// pages
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'RIMAI_CHAT') {
+    const endpoint = (message.endpointUrl || DEFAULT_API_URL).trim();
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: message.prompt,
+        system_prompt: message.systemPrompt || '',
+        history: Array.isArray(message.history) ? message.history.slice(-8) : [],
+      }),
+    })
+      .then(async (res) => {
+        const text = await res.text();
+        let data = {};
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = { error: text.slice(0, 180) };
+        }
+        if (!res.ok) {
+          sendResponse({
+            ok: false,
+            error: data.error || `Sunucu hatası (${res.status})`,
+          });
+          return;
+        }
+        const reply = data.reply || data.response || data.choices?.[0]?.message?.content || '';
+        if (!reply) {
+          sendResponse({ ok: false, error: 'Model boş yanıt döndürdü.' });
+          return;
+        }
+        sendResponse({ ok: true, reply: String(reply).trim(), model: data.model || 'RimAI' });
+      })
+      .catch((err) => {
+        sendResponse({
+          ok: false,
+          error: `Sunucuya bağlanılamadı: ${err?.message || 'Ağ hatası'}`,
+        });
+      });
+    return true; // keep async message channel open
+  }
+});
