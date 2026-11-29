@@ -227,7 +227,10 @@ export function GeminiChatWorkspace({
   const [attachment, setAttachment] = useState<ParsedAttachment | null>(null);
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [imageGenMode, setImageGenMode] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
@@ -504,10 +507,18 @@ export function GeminiChatWorkspace({
     }
   };
 
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  useEffect(() => {
+    if (!plusMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (plusMenuRef.current && !plusMenuRef.current.contains(e.target as Node)) {
+        setPlusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [plusMenuOpen]);
+
+  const attachFileObject = async (file: File) => {
     setErrorMsg(null);
     setIsParsingFile(true);
     try {
@@ -518,6 +529,45 @@ export function GeminiChatWorkspace({
       setErrorMsg(err instanceof Error ? err.message : 'Dosya okunamadı.');
     } finally {
       setIsParsingFile(false);
+    }
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await attachFileObject(file);
+  };
+
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const files = e.clipboardData?.files;
+    if (files && files.length > 0) {
+      e.preventDefault();
+      await attachFileObject(files[0]);
+      return;
+    }
+    const items = e.clipboardData?.items;
+    if (items) {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        if (item.kind === 'file') {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            await attachFileObject(file);
+            return;
+          }
+        }
+      }
+    }
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      await attachFileObject(file);
     }
   };
 
@@ -1241,7 +1291,17 @@ export function GeminiChatWorkspace({
                 e.preventDefault();
                 handleSend();
               }}
-              className="flex w-full items-end gap-1.5 rounded-3xl border border-sky-400/30 bg-[#081326]/90 px-3 py-2.5 shadow-[0_12px_40px_rgba(14,165,233,0.18)] focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)] transition-all"
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragOver(true);
+              }}
+              onDragLeave={() => setIsDragOver(false)}
+              onDrop={handleDrop}
+              className={`relative flex w-full items-center gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.18)] transition-all ${
+                isDragOver
+                  ? 'border-cyan-300 bg-sky-900/50 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
+                  : 'border-sky-400/30 bg-[#081326]/90 focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)]'
+              }`}
             >
               <input
                 ref={fileInputRef}
@@ -1250,45 +1310,85 @@ export function GeminiChatWorkspace({
                 onChange={handleFileSelect}
                 className="hidden"
               />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                title="Görsel, PDF, ZIP veya kod dosyası ekle"
-                aria-label="Dosya ekle"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white transition-all"
-              >
-                <Paperclip className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleCaptureScreen}
-                title="Ekranını yakala ve RimAI'ye göster"
-                aria-label="Ekranı yakala"
-                className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white transition-all"
-              >
-                <Monitor className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setImageGenMode((prev) => !prev);
-                  setAttachment(null);
-                }}
-                title="Yapay zeka ile görsel üret"
-                aria-label="Görsel üret"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
-                  imageGenMode
-                    ? 'border-fuchsia-300/60 bg-fuchsia-500/30 text-fuchsia-100'
-                    : 'border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white'
-                }`}
-              >
-                <ImagePlus className="h-4 w-4" />
-              </button>
+
+              {/* Single Clean '+' Menu Button on Far Left */}
+              <div ref={plusMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPlusMenuOpen((prev) => !prev)}
+                  title="Dosya ekle, görsel üret veya ekranı göster"
+                  aria-label="Ekleme menüsü"
+                  aria-expanded={plusMenuOpen}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all ${
+                    plusMenuOpen || imageGenMode
+                      ? 'border-cyan-300/60 bg-sky-400/25 text-white rotate-45'
+                      : 'border-white/15 bg-white/[0.06] text-sky-200 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+
+                {plusMenuOpen && (
+                  <div className="absolute bottom-12 left-0 z-50 w-60 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        fileInputRef.current?.click();
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-sky-400/18 transition-colors"
+                    >
+                      <Paperclip className="h-4 w-4 text-cyan-300 shrink-0" />
+                      <div>
+                        <div className="font-semibold">Dosya veya Görsel Ekle</div>
+                        <div className="text-[10px] text-sky-200/55">Fotoğraf, PDF, ZIP, Kod</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        setImageGenMode((prev) => !prev);
+                        setAttachment(null);
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-fuchsia-400/18 transition-colors"
+                    >
+                      <ImagePlus className="h-4 w-4 text-fuchsia-300 shrink-0" />
+                      <div>
+                        <div className="font-semibold">
+                          {imageGenMode ? 'Görsel Modunu Kapat' : 'Görsel Üret'}
+                        </div>
+                        <div className="text-[10px] text-sky-200/55">Yazıdan ücretsiz AI görsel</div>
+                      </div>
+                    </button>
+
+                    {typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getDisplayMedia) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlusMenuOpen(false);
+                          handleCaptureScreen();
+                        }}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-sky-400/18 transition-colors"
+                      >
+                        <Monitor className="h-4 w-4 text-sky-300 shrink-0" />
+                        <div>
+                          <div className="font-semibold">Ekranı Yakala & Göster</div>
+                          <div className="text-[10px] text-sky-200/55">Açık pencereyi RimAI'ye göster</div>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <textarea
                 ref={textareaRef}
                 rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                onPaste={handlePaste}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -1297,10 +1397,10 @@ export function GeminiChatWorkspace({
                 }}
                 placeholder={
                   imageGenMode
-                    ? 'Üretmek istediğin görseli tarif et... (Örn: Neon ışıklı İstanbul gecesi)'
-                    : "RimAI'ye sor, dosya/görsel ekle veya 'görsel üret:' yaz..."
+                    ? 'Üretmek istediğin görseli tarif et...'
+                    : "RimAI'ye sor..."
                 }
-                className="flex-1 resize-none bg-transparent px-1.5 py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
+                className="flex-1 resize-none bg-transparent py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
               />
               <button
                 type="button"
