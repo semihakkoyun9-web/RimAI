@@ -1047,7 +1047,7 @@ export function GeminiChatWorkspace({
       </div>
 
       {/* Grouped History List */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-1 flex flex-col gap-3">
+      <div className="no-scrollbar flex-1 overflow-y-auto px-2.5 py-1 flex flex-col gap-3">
         {filteredGroups.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-white/40">
             Aramaya uygun sohbet bulunamadı.
@@ -1264,7 +1264,7 @@ export function GeminiChatWorkspace({
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-4 py-6">
+        <div className="no-scrollbar flex-1 overflow-y-auto px-4 pr-7 py-6">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
             {activeThread.messages.length === 0 ? (
               <div className="mt-10 md:mt-16 flex flex-col items-center text-center gap-6">
