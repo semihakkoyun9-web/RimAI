@@ -15,6 +15,7 @@ import {
   doc,
   getDoc,
   getFirestore,
+  onSnapshot,
   setDoc,
   type Firestore,
 } from 'firebase/firestore';
@@ -22,13 +23,14 @@ import type { RimAICustomization, RimAIUser } from './userAuth';
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 
+// Public Firebase Web SDK config for RimAI (rimai-42a32); env vars override if provided.
 const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY?.trim() || '',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || '',
-  projectId: env.VITE_FIREBASE_PROJECT_ID?.trim() || '',
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || '',
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || '',
-  appId: env.VITE_FIREBASE_APP_ID?.trim() || '',
+  apiKey: env.VITE_FIREBASE_API_KEY?.trim() || 'AIzaSyCIrT3cLGJCH8obJLGv6l1sGpkZzKhdaeg',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || 'rimai-42a32.firebaseapp.com',
+  projectId: env.VITE_FIREBASE_PROJECT_ID?.trim() || 'rimai-42a32',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || 'rimai-42a32.firebasestorage.app',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || '749073435557',
+  appId: env.VITE_FIREBASE_APP_ID?.trim() || '1:749073435557:web:d694f3ca5652f14ff1b64c',
 };
 
 export function isFirebaseConfigured(): boolean {
@@ -72,7 +74,7 @@ export async function firebaseRegister(
   password: string
 ): Promise<{ ok: true; user: RimAIUser } | { ok: false; error: string }> {
   const fb = ensureFirebase();
-  if (!fb) return { ok: false, error: 'Firebase henüz yapılandırılmamış.' };
+  if (!fb) return { ok: false, error: 'Firebase bağlantısı başlatılamadı.' };
   try {
     const cred = await createUserWithEmailAndPassword(fb.auth, email.trim(), password);
     if (name.trim()) {
@@ -95,6 +97,9 @@ export async function firebaseRegister(
     if (msg.includes('weak-password')) {
       return { ok: false, error: 'Şifre en az 6 karakter olmalıdır.' };
     }
+    if (msg.includes('operation-not-allowed')) {
+      return { ok: false, error: 'Firebase Authentication içinde Email/Password girişini etkinleştir.' };
+    }
     return { ok: false, error: msg };
   }
 }
@@ -104,13 +109,17 @@ export async function firebaseLogin(
   password: string
 ): Promise<{ ok: true; user: RimAIUser } | { ok: false; error: string }> {
   const fb = ensureFirebase();
-  if (!fb) return { ok: false, error: 'Firebase henüz yapılandırılmamış.' };
+  if (!fb) return { ok: false, error: 'Firebase bağlantısı başlatılamadı.' };
   try {
     const cred = await signInWithEmailAndPassword(fb.auth, email.trim(), password);
     return { ok: true, user: mapFirebaseUser(cred.user) };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Giriş başarısız.';
-    if (msg.includes('invalid-credential') || msg.includes('wrong-password') || msg.includes('user-not-found')) {
+    if (
+      msg.includes('invalid-credential') ||
+      msg.includes('wrong-password') ||
+      msg.includes('user-not-found')
+    ) {
       return { ok: false, error: 'E-posta veya şifre hatalı.' };
     }
     return { ok: false, error: msg };
@@ -121,13 +130,24 @@ export async function firebaseGoogleLogin(): Promise<
   { ok: true; user: RimAIUser } | { ok: false; error: string }
 > {
   const fb = ensureFirebase();
-  if (!fb) return { ok: false, error: 'Firebase henüz yapılandırılmamış.' };
+  if (!fb) return { ok: false, error: 'Firebase bağlantısı başlatılamadı.' };
   try {
     const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
     const cred = await signInWithPopup(fb.auth, provider);
     return { ok: true, user: mapFirebaseUser(cred.user) };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Google girişi iptal edildi.' };
+    const msg = err instanceof Error ? err.message : 'Google girişi iptal edildi.';
+    if (msg.includes('unauthorized-domain')) {
+      return {
+        ok: false,
+        error: 'Firebase Authentication -> Settings -> Authorized domains kısmına rimai-lime.vercel.app ekle.',
+      };
+    }
+    if (msg.includes('popup-closed-by-user')) {
+      return { ok: false, error: 'Google giriş penceresi kapatıldı.' };
+    }
+    return { ok: false, error: msg };
   }
 }
 
@@ -156,11 +176,31 @@ export async function loadCloudUserData(uid: string): Promise<CloudUserPayload |
   }
 }
 
-export async function saveCloudUserData(uid: string, payload: CloudUserPayload): Promise<void> {
+export function subscribeCloudUserData(
+  uid: string,
+  onData: (payload: CloudUserPayload | null) => void,
+  onError?: (errMsg: string) => void
+): () => void {
   const fb = ensureFirebase();
-  if (!fb || !uid) return;
+  if (!fb || !uid) return () => {};
+  return onSnapshot(
+    doc(fb.db, 'rimai_users', uid),
+    (snap) => {
+      onData(snap.exists() ? (snap.data() as CloudUserPayload) : null);
+    },
+    (err) => {
+      onError?.(err.message || 'Bulut okuma izni hatası');
+    }
+  );
+}
+
+export async function saveCloudUserData(
+  uid: string,
+  payload: CloudUserPayload
+): Promise<{ ok: boolean; error?: string }> {
+  const fb = ensureFirebase();
+  if (!fb || !uid) return { ok: false };
   try {
-    // Strip large base64 image previews before syncing to Firestore to stay well under 1MB doc limit
     const cleanThreads = Array.isArray(payload.threads)
       ? payload.threads.slice(0, 35).map((t) => {
           const thread = t as { messages?: Array<Record<string, unknown>> };
@@ -187,7 +227,11 @@ export async function saveCloudUserData(uid: string, payload: CloudUserPayload):
       },
       { merge: true }
     );
-  } catch {
-    // ignore offline/permission errors gracefully
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Bulut kaydetme hatası',
+    };
   }
 }

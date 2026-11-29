@@ -60,8 +60,8 @@ import {
   firebaseLogout,
   firebaseRegister,
   isFirebaseConfigured,
-  loadCloudUserData,
   saveCloudUserData,
+  subscribeCloudUserData,
   subscribeFirebaseAuth,
 } from '../core/firebaseSync';
 import {
@@ -263,6 +263,10 @@ export function GeminiChatWorkspace({
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const liveVoiceRef = useRef(false);
+  const cloudHydratedRef = useRef(false);
+  const lastRemoteUpdateRef = useRef(0);
+  const [cloudStatus, setCloudStatus] = useState<'idle' | 'synced' | 'error'>('idle');
+  const [cloudError, setCloudError] = useState<string | null>(null);
   const firebaseEnabled = isFirebaseConfigured();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -304,38 +308,77 @@ export function GeminiChatWorkspace({
 
   useEffect(() => {
     saveThreads(threads, user?.email);
-    if (firebaseEnabled && user?.id) {
-      const timer = window.setTimeout(() => {
-        saveCloudUserData(user.id, { threads, customization, memories });
-      }, 900);
-      return () => window.clearTimeout(timer);
-    }
+    // Only write to Firestore AFTER cloud data has been hydrated so a fresh device never overwrites existing cloud history!
+    if (!firebaseEnabled || !user?.id || !cloudHydratedRef.current) return;
+    const hasNonEmpty = threads.some((t) => t.messages.length > 0);
+    if (!hasNonEmpty) return;
+
+    const timer = window.setTimeout(async () => {
+      const res = await saveCloudUserData(user.id, { threads, customization, memories });
+      if (res.ok) {
+        setCloudStatus('synced');
+        setCloudError(null);
+      } else if (res.error) {
+        setCloudStatus('error');
+        setCloudError(res.error);
+      }
+    }, 700);
+    return () => window.clearTimeout(timer);
   }, [threads, customization, memories, user?.id, user?.email, firebaseEnabled]);
 
   useEffect(() => {
     if (!firebaseEnabled) return;
-    return subscribeFirebaseAuth(async (fbUser) => {
-      if (!fbUser) return;
-      setUser(fbUser);
-      onAdminSessionChange(isAuthorizedAdminEmail(fbUser.email) ? fbUser.email : null);
-      const cloud = await loadCloudUserData(fbUser.id);
-      if (cloud) {
-        if (Array.isArray(cloud.threads) && cloud.threads.length > 0) {
-          const cloudThreads = cloud.threads as ChatThread[];
-          setThreads(cloudThreads);
-          setActiveThreadId(cloudThreads[0].id);
-        }
-        if (cloud.customization) {
-          setCustomization(cloud.customization);
-          saveRimAICustomization(cloud.customization, fbUser.email);
-        }
-        if (Array.isArray(cloud.memories) && cloud.memories.length > 0) {
-          setMemories(cloud.memories);
-          saveMemories(cloud.memories);
-        }
+    return subscribeFirebaseAuth((fbUser) => {
+      if (fbUser) {
+        setUser(fbUser);
+        onAdminSessionChange(isAuthorizedAdminEmail(fbUser.email) ? fbUser.email : null);
+      } else {
+        cloudHydratedRef.current = false;
+        setUser(null);
+        onAdminSessionChange(null);
       }
     });
   }, [firebaseEnabled, onAdminSessionChange]);
+
+  // Real-time Firestore listener so PC <-> Phone stay 100% live-synced
+  useEffect(() => {
+    if (!firebaseEnabled || !user?.id) {
+      cloudHydratedRef.current = false;
+      return;
+    }
+    cloudHydratedRef.current = false;
+    return subscribeCloudUserData(
+      user.id,
+      (cloud) => {
+        if (cloud && typeof cloud.updatedAt === 'number' && cloud.updatedAt > lastRemoteUpdateRef.current) {
+          lastRemoteUpdateRef.current = cloud.updatedAt;
+          if (Array.isArray(cloud.threads) && cloud.threads.length > 0) {
+            const cloudThreads = cloud.threads as ChatThread[];
+            setThreads(cloudThreads);
+            setActiveThreadId((prev) =>
+              cloudThreads.some((t) => t.id === prev) ? prev : cloudThreads[0].id
+            );
+          }
+          if (cloud.customization) {
+            setCustomization(cloud.customization);
+            saveRimAICustomization(cloud.customization, user.email);
+          }
+          if (Array.isArray(cloud.memories) && cloud.memories.length > 0) {
+            setMemories(cloud.memories);
+            saveMemories(cloud.memories);
+          }
+        }
+        cloudHydratedRef.current = true;
+        setCloudStatus('synced');
+        setCloudError(null);
+      },
+      (errMsg) => {
+        cloudHydratedRef.current = true;
+        setCloudStatus('error');
+        setCloudError(errMsg);
+      }
+    );
+  }, [firebaseEnabled, user?.id, user?.email]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -1059,8 +1102,8 @@ export function GeminiChatWorkspace({
         </button>
       </div>
 
-      {/* New Chat + Search History */}
-      <div className="px-3 pb-2.5 flex flex-col gap-2">
+      {/* New Chat Button */}
+      <div className="px-3 pb-2.5">
         <button
           type="button"
           onClick={handleNewChat}
@@ -1069,22 +1112,34 @@ export function GeminiChatWorkspace({
           <Plus className="h-4 w-4 text-cyan-300" />
           <span>Yeni Sohbet</span>
         </button>
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/45" />
-          <input
-            ref={historySearchRef}
-            type="search"
-            value={historyQuery}
-            onChange={(e) => setHistoryQuery(e.target.value)}
-            placeholder="Geçmişte ara... (Ctrl+K)"
-            className="w-full rounded-xl border border-white/10 bg-white/[0.04] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-sky-200/40 focus:border-sky-300/45 focus:outline-none"
-          />
-        </div>
       </div>
 
-      {/* Grouped History List */}
-      <div className="no-scrollbar flex-1 overflow-y-auto px-2.5 py-1 flex flex-col gap-3">
+      {/* Distinct Framed History Container Box */}
+      <div className="mx-2.5 mb-2 flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-sky-300/22 bg-[#040a16]/78 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+        <div className="shrink-0 px-2.5 pt-2.5 pb-2 border-b border-white/[0.07] flex flex-col gap-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] font-bold tracking-wide text-sky-100/85">
+              Sohbet Geçmişi
+            </span>
+            <span className="rounded-full bg-sky-400/15 border border-sky-300/25 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+              {threads.length}
+            </span>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/45" />
+            <input
+              ref={historySearchRef}
+              type="search"
+              value={historyQuery}
+              onChange={(e) => setHistoryQuery(e.target.value)}
+              placeholder="Geçmişte ara... (Ctrl+K)"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] pl-8 pr-2.5 py-1.5 text-xs text-white placeholder:text-sky-200/40 focus:border-sky-300/45 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Grouped History List */}
+        <div className="no-scrollbar flex-1 overflow-y-auto px-2 py-2 flex flex-col gap-3">
         {filteredGroups.length === 0 ? (
           <div className="px-3 py-6 text-center text-xs text-white/40">
             Aramaya uygun sohbet bulunamadı.
@@ -1147,12 +1202,14 @@ export function GeminiChatWorkspace({
                     </div>
 
                     {!isRenaming && (
-                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                      <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
                         <button
                           type="button"
                           onClick={(e) => handleTogglePin(thread.id, e)}
                           title={thread.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}
-                          className="flex h-6 w-6 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-cyan-300"
+                          className={`flex h-6 w-6 items-center justify-center rounded-lg hover:bg-white/10 ${
+                            thread.pinned ? 'text-cyan-300' : 'text-white/55 hover:text-cyan-300'
+                          }`}
                         >
                           <Pin className="h-3 w-3" />
                         </button>
@@ -1180,6 +1237,7 @@ export function GeminiChatWorkspace({
             </div>
           ))
         )}
+        </div>
       </div>
 
       {/* Bottom Pinned: Profile & Settings */}
@@ -1990,12 +2048,14 @@ export function GeminiChatWorkspace({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-sky-200/75">
+                  <div className="flex items-center gap-1.5 text-[11px] text-sky-200/80">
                     <Cloud className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
                     <span>
-                      {firebaseEnabled
-                        ? 'Firebase Bulut Senkronizasyonu aktif — geçmişin tüm cihazlarında eşitlenir.'
-                        : 'Cihaz içi güvenli profil aktif (Firebase değişkenleri eklenince bulut eşitlemesi açılır).'}
+                      {cloudStatus === 'error'
+                        ? `Bulut eşitleme hatası: ${cloudError}`
+                        : cloudStatus === 'synced'
+                          ? 'Firebase Bulut Senkronizasyonu aktif — PC ve telefonun canlı eşitleniyor.'
+                          : 'Firebase bulut bağlantısı hazır.'}
                     </span>
                   </div>
                   <button
@@ -2009,6 +2069,27 @@ export function GeminiChatWorkspace({
                 </div>
               ) : (
                 <div className="flex flex-col gap-3.5">
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={handleGoogleSignIn}
+                    className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-white text-slate-900 py-2.5 text-xs font-bold shadow-md hover:bg-sky-50 transition-all disabled:opacity-50"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                      <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+                      <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+                      <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                    </svg>
+                    <span>Google ile Devam Et</span>
+                  </button>
+
+                  <div className="flex items-center gap-2 text-[10px] text-white/40">
+                    <div className="h-px flex-1 bg-white/12" />
+                    <span>veya e-posta ile</span>
+                    <div className="h-px flex-1 bg-white/12" />
+                  </div>
+
                   <div className="grid grid-cols-2 gap-1 rounded-full border border-white/12 bg-white/[0.04] p-1">
                     <button
                       type="button"
@@ -2081,16 +2162,6 @@ export function GeminiChatWorkspace({
                           : 'Giriş Yap'}
                     </button>
                   </form>
-                  {firebaseEnabled && (
-                    <button
-                      type="button"
-                      disabled={authBusy}
-                      onClick={handleGoogleSignIn}
-                      className="w-full rounded-xl border border-white/20 bg-white/10 py-2.5 text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-50"
-                    >
-                      Google ile Devam Et
-                    </button>
-                  )}
                 </div>
               )}
             </div>
