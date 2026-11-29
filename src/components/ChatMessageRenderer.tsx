@@ -8,6 +8,59 @@ interface CopyableBlockProps {
 
 const TEXT_BLOCK_LANGS = new Set(['prompt', 'metin', 'text', 'txt', 'taslak', 'mesaj', 'quote']);
 
+function highlightCodeLine(line: string, lineIdx: number): ReactNode {
+  const tokenRegex =
+    /(#.*$|\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:def|class|return|import|from|as|if|elif|else|for|while|try|except|finally|with|in|not|and|or|pass|break|continue|lambda|yield|async|await|const|let|var|function|export|default|interface|type|extends|implements|new|this|throw|catch|switch|case|true|false|null|undefined|None|True|False|print|console)\b|\b\d+(?:\.\d+)?\b)/g;
+
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+
+  while ((m = tokenRegex.exec(line)) !== null) {
+    if (m.index > last) {
+      nodes.push(line.slice(last, m.index));
+    }
+    const tok = m[0];
+    if (tok.startsWith('#') || tok.startsWith('//')) {
+      nodes.push(
+        <span key={`${lineIdx}-${k++}`} className="text-slate-400 italic">
+          {tok}
+        </span>
+      );
+    } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
+      nodes.push(
+        <span key={`${lineIdx}-${k++}`} className="text-emerald-300">
+          {tok}
+        </span>
+      );
+    } else if (/^\d/.test(tok)) {
+      nodes.push(
+        <span key={`${lineIdx}-${k++}`} className="text-amber-300">
+          {tok}
+        </span>
+      );
+    } else {
+      nodes.push(
+        <span key={`${lineIdx}-${k++}`} className="text-cyan-300 font-semibold">
+          {tok}
+        </span>
+      );
+    }
+    last = m.index + tok.length;
+  }
+
+  if (last < line.length) {
+    nodes.push(line.slice(last));
+  }
+  return (
+    <span key={lineIdx}>
+      {nodes}
+      {'\n'}
+    </span>
+  );
+}
+
 function CopyableBlock({ language, content }: CopyableBlockProps) {
   const [copied, setCopied] = useState(false);
   const langKey = (language || '').trim().toLowerCase();
@@ -45,7 +98,7 @@ function CopyableBlock({ language, content }: CopyableBlockProps) {
         </div>
       ) : (
         <pre className="overflow-x-auto px-4 py-3 text-xs leading-relaxed font-mono text-sky-50/95">
-          <code>{content}</code>
+          <code>{content.split('\n').map((line, i) => highlightCodeLine(line, i))}</code>
         </pre>
       )}
 

@@ -3,6 +3,7 @@ import {
   Brain,
   Check,
   Cloud,
+  Code2,
   Copy,
   Download,
   FileArchive,
@@ -16,6 +17,8 @@ import {
   Mic,
   MicOff,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pencil,
   Pin,
@@ -200,12 +203,19 @@ interface GeminiChatWorkspaceProps {
   onAdminSessionChange: (email: string | null) => void;
 }
 
-const QUICK_PROMPTS = [
-  'Bana bugün için verimli bir çalışma planı hazırla',
-  'Karmaşık bir konuyu 3 basit maddede açıkla',
-  'React ile temiz bir buton bileşeni örneği yaz',
-  'Kod yazarken hızlanmak için en iyi ipuçları neler?',
-];
+function getTurkishGreeting(userName?: string | null): string {
+  const hour = new Date().getHours();
+  const base =
+    hour >= 5 && hour < 12
+      ? 'Günaydın'
+      : hour >= 12 && hour < 18
+        ? 'İyi günler'
+        : 'İyi akşamlar';
+  const rawFirst = userName?.trim().split(/\s+/)[0];
+  if (!rawFirst) return base;
+  const formatted = rawFirst.charAt(0).toLocaleUpperCase('tr-TR') + rawFirst.slice(1);
+  return `${base} ${formatted}`;
+}
 
 export function GeminiChatWorkspace({
   side,
@@ -254,7 +264,9 @@ export function GeminiChatWorkspace({
   const firebaseEnabled = isFirebaseConfigured();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
+  const historySearchRef = useRef<HTMLInputElement>(null);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
   const [nameDraft, setNameDraft] = useState('');
@@ -333,6 +345,19 @@ export function GeminiChatWorkspace({
       textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 150)}px`;
     }
   }, [input]);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSidebarCollapsed(false);
+        setMobileSidebarOpen(true);
+        window.setTimeout(() => historySearchRef.current?.focus(), 60);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -1015,6 +1040,15 @@ export function GeminiChatWorkspace({
         </div>
         <button
           type="button"
+          onClick={() => setSidebarCollapsed(true)}
+          title="Kenar çubuğunu daralt"
+          aria-label="Kenar çubuğunu daralt"
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-200/75 hover:bg-white/10 hover:text-white transition-colors"
+        >
+          <PanelLeftClose className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
           onClick={() => setMobileSidebarOpen(false)}
           className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-sky-300/25 bg-sky-400/10 text-sky-100"
           aria-label="Menüyü kapat"
@@ -1037,10 +1071,11 @@ export function GeminiChatWorkspace({
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/45" />
           <input
+            ref={historySearchRef}
             type="search"
             value={historyQuery}
             onChange={(e) => setHistoryQuery(e.target.value)}
-            placeholder="Geçmişte ara..."
+            placeholder="Geçmişte ara... (Ctrl+K)"
             className="w-full rounded-xl border border-white/10 bg-white/[0.04] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-sky-200/40 focus:border-sky-300/45 focus:outline-none"
           />
         </div>
@@ -1194,7 +1229,66 @@ export function GeminiChatWorkspace({
         className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(14,165,233,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(37,99,235,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.12),transparent_50%)]"
       />
 
-      <aside className="hidden md:block w-[280px] shrink-0 z-20">{sidebarContent}</aside>
+      {/* Desktop Collapsible Left Sidebar (Full or Compact Icon Rail) */}
+      <aside
+        className={`hidden md:block shrink-0 z-20 transition-all duration-300 ${
+          sidebarCollapsed ? 'w-[68px]' : 'w-[280px]'
+        }`}
+      >
+        {sidebarCollapsed ? (
+          <div className="flex h-full flex-col items-center justify-between bg-gradient-to-b from-[#081226]/95 to-[#050b18]/98 border-r border-sky-400/18 py-4">
+            <div className="flex flex-col items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                title="Menüyü genişlet"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-sky-200 hover:bg-sky-400/20"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNewChat}
+                title="Yeni Sohbet"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/20 text-cyan-300 hover:bg-sky-500/30"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarCollapsed(false);
+                  window.setTimeout(() => historySearchRef.current?.focus(), 80);
+                }}
+                title="Geçmişte Ara (Ctrl+K)"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-200/75 hover:bg-white/10"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-col items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setActiveModal('profile')}
+                title={user ? user.name : 'Profil'}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-300/40 bg-sky-400/20 text-xs font-bold text-white"
+              >
+                {user ? user.name.slice(0, 1).toUpperCase() : <User className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal('settings')}
+                title="RimAI Ayarları"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-sky-200 hover:bg-white/15"
+              >
+                <Settings className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          sidebarContent
+        )}
+      </aside>
 
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
@@ -1218,11 +1312,16 @@ export function GeminiChatWorkspace({
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-[16px] font-bold tracking-[-0.02em] shrink-0">
+            <span className="md:hidden text-[16px] font-bold tracking-[-0.02em] shrink-0">
               Rim<span className="text-sky-300">AI</span>
             </span>
+            {sidebarCollapsed && (
+              <span className="hidden md:inline-block text-[16px] font-bold tracking-[-0.02em] shrink-0">
+                Rim<span className="text-sky-300">AI</span>
+              </span>
+            )}
             {activeThread.messages.length > 0 && (
-              <span className="hidden sm:inline-block truncate text-xs text-sky-200/55 border-l border-white/10 pl-2.5">
+              <span className="hidden sm:inline-block truncate text-xs font-medium text-sky-100/70">
                 {activeThread.title}
               </span>
             )}
@@ -1267,41 +1366,101 @@ export function GeminiChatWorkspace({
         <div className="no-scrollbar flex-1 overflow-y-auto px-4 pr-7 py-6">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
             {activeThread.messages.length === 0 ? (
-              <div className="mt-10 md:mt-16 flex flex-col items-center text-center gap-6">
+              <div className="mt-8 md:mt-14 flex flex-col items-center text-center gap-6 animate-msg-enter">
                 <div className="relative">
-                  <div className="absolute -inset-3 rounded-full bg-sky-500/25 blur-2xl" />
-                  <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_24px_rgba(56,189,248,0.55)]" />
+                  <div className="absolute -inset-4 rounded-full bg-sky-500/30 blur-2xl" />
+                  <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(56,189,248,0.6)]" />
                 </div>
                 <div>
                   <h1 className="text-2xl md:text-4xl font-extrabold tracking-[-0.03em] text-white">
-                    {user ? `Merhaba ${user.name.split(' ')[0]}, ben ` : 'Merhaba, ben '}
+                    {getTurkishGreeting(user?.name)}, ben{' '}
                     <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
                       RimAI
                     </span>
                   </h1>
-                  <p className="mt-2 text-sm text-sky-100/70">
-                    Bugün sana nasıl yardımcı olabilirim?
+                  <p className="mt-2 text-sm text-sky-100/65">
+                    Nasıl yardımcı olayım? Bir mod seç veya doğrudan yaz.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl mt-2">
-                  {QUICK_PROMPTS.map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => handleSend(q)}
-                      className="rounded-2xl border border-sky-400/22 bg-sky-950/35 px-4 py-3.5 text-left text-xs font-medium text-sky-50/90 shadow-[0_6px_20px_rgba(2,132,199,0.10)] transition-all hover:bg-sky-500/20 hover:border-sky-300/45 hover:text-white active:scale-[0.99]"
-                    >
-                      {q}
-                    </button>
-                  ))}
+                {/* 4 Iconic Glass Action Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl mt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleSend('Python ile temiz ve modern bir uygulama örneği yaz')}
+                    className="group flex items-start gap-3 rounded-2xl border border-sky-400/25 bg-gradient-to-br from-sky-950/55 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(2,132,199,0.12)] transition-all hover:-translate-y-0.5 hover:border-cyan-300/50 hover:bg-sky-900/35"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-300/35 bg-cyan-400/15 text-cyan-300">
+                      <Code2 className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">Kod Yaz & Hata Çöz</div>
+                      <div className="mt-0.5 text-[11px] text-sky-200/60">
+                        Renkli kod blokları ve tek tık kopyalama
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWebSearchMode(true);
+                      textareaRef.current?.focus();
+                    }}
+                    className="group flex items-start gap-3 rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950/35 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(16,185,129,0.10)] transition-all hover:-translate-y-0.5 hover:border-emerald-300/50 hover:bg-emerald-900/30"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-300/35 bg-emerald-400/15 text-emerald-300">
+                      <Globe className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">Canlı İnternette Ara</div>
+                      <div className="mt-0.5 text-[11px] text-sky-200/60">
+                        Güncel döviz, haber ve anlık bilgi
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageGenMode(true);
+                      textareaRef.current?.focus();
+                    }}
+                    className="group flex items-start gap-3 rounded-2xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-950/35 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(217,70,239,0.10)] transition-all hover:-translate-y-0.5 hover:border-fuchsia-300/50 hover:bg-fuchsia-900/30"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/15 text-fuchsia-300">
+                      <ImagePlus className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">Yapay Zeka Görsel Üret</div>
+                      <div className="mt-0.5 text-[11px] text-sky-200/60">
+                        Hayal ettiğin sahneyi anında çizdir
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="group flex items-start gap-3 rounded-2xl border border-blue-400/25 bg-gradient-to-br from-blue-950/45 to-slate-950/60 p-4 text-left shadow-[0_8px_24px_rgba(59,130,246,0.12)] transition-all hover:-translate-y-0.5 hover:border-blue-300/50 hover:bg-blue-900/35"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-300/35 bg-blue-400/15 text-blue-300">
+                      <Paperclip className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">Görsel, Video, PDF & ZIP</div>
+                      <div className="mt-0.5 text-[11px] text-sky-200/60">
+                        Dosya yükle veya Ctrl+V ile yapıştır
+                      </div>
+                    </div>
+                  </button>
                 </div>
               </div>
             ) : (
               activeThread.messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  className={`animate-msg-enter flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'assistant' && (
                     <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.4)]" />
@@ -1679,6 +1838,52 @@ export function GeminiChatWorkspace({
           </div>
         </div>
       </div>
+
+      {/* LIVE VOICE ORB OVERLAY */}
+      {liveVoiceMode && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040915]/92 backdrop-blur-2xl p-6 animate-msg-enter">
+          <div className="flex flex-col items-center gap-8 text-center">
+            <div className="relative flex h-44 w-44 items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-400 via-sky-500 to-blue-600 opacity-30 blur-2xl animate-pulse" />
+              <div className="animate-orb-breathe relative flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/40 via-sky-500/45 to-blue-700/60 border border-cyan-200/50">
+                <RimAILogo className="h-16 w-16 drop-shadow-[0_0_24px_rgba(103,232,249,0.85)]" />
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xl font-bold text-white">
+                {isListening
+                  ? 'Dinliyorum...'
+                  : isSending
+                    ? 'RimAI düşünüyor...'
+                    : 'RimAI Canlı Ses'}
+              </div>
+              <p className="mt-1.5 text-xs text-sky-200/65">
+                Doğal şekilde konuş — RimAI sesli yanıtlayıp seni tekrar dinleyecek.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={startLiveListening}
+                className="inline-flex items-center gap-2 rounded-full border border-cyan-300/45 bg-sky-400/20 px-5 py-2.5 text-xs font-semibold text-white hover:bg-sky-400/30"
+              >
+                <Mic className="h-4 w-4 text-cyan-300" />
+                Tekrar Dinle
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleLiveVoice}
+                className="inline-flex items-center gap-2 rounded-full border border-rose-300/45 bg-rose-500/25 px-5 py-2.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/35"
+              >
+                <X className="h-4 w-4" />
+                Canlı Sesi Kapat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* REAL AUTH PROFILE MODAL */}
       {activeModal === 'profile' && (
