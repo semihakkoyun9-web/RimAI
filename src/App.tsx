@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DemoBackdrop } from './components/DemoBackdrop';
 import { EdgeGlassDrawer } from './components/EdgeGlassDrawer';
+import { GeminiChatWorkspace } from './components/GeminiChatWorkspace';
 import {
   isAppleMobileDevice,
   loadAdminEmailSession,
@@ -61,6 +62,19 @@ export default function App() {
   const effectiveDisplayMode = isNativeOverlay
     ? 'drawer'
     : resolveEffectiveDisplayMode(prefs.displayMode, isAppleMobile);
+
+  if (effectiveDisplayMode === 'fullscreen' && !isNativeOverlay) {
+    return (
+      <GeminiChatWorkspace
+        side={prefs.side}
+        isAppleMobile={isAppleMobile}
+        adminEmail={adminEmail}
+        onChangeSide={handleSideChange}
+        onChangeDisplayMode={handleDisplayModeChange}
+        onAdminSessionChange={handleAdminSessionChange}
+      />
+    );
+  }
 
   return (
     <main
