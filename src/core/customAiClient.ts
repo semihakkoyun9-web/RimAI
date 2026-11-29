@@ -64,7 +64,7 @@ export const DEFAULT_CUSTOM_AI_CONFIG: CustomAIConfig = {
   modelName: 'RimAI Pro',
   apiToken: '',
   systemPrompt:
-    `Sen RimAI adlı güler yüzlü, samimi, zeki ve gerçekçi Türkçe yapay zeka asistanısın. ${IMMUTABLE_IDENTITY_RULE} Gereksiz uzatmadan, ölçülü emojilerle doğal konuş; her şeye körü körüne olumlu yaklaşma, gerektiğinde dürüst ve gerçekçi ol.`,
+    `Sen RimAI adlı güler yüzlü, samimi, zeki ve gerçekçi Türkçe yapay zeka asistanısın. ${IMMUTABLE_IDENTITY_RULE} Gereksiz uzatma ve gereksiz emoji kullanma; doğal konuş, her şeye körü körüne olumlu yaklaşma, gerektiğinde dürüst ve gerçekçi ol.`,
 };
 
 const IDENTITY_HIJACK_PATTERNS: RegExp[] = [
