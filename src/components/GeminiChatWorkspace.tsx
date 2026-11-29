@@ -644,8 +644,8 @@ export function GeminiChatWorkspace({
     const displayPrompt =
       rawText ||
       (currentAttachment?.type === 'image'
-        ? 'Bu görseli detaylı incele ve açıkla.'
-        : `Bu ${currentAttachment?.name} dosyasını incele ve özetle.`);
+        ? 'Görseldeki içeriği/soruyu anla ve doğrudan net şekilde yanıtla.'
+        : `Bu ${currentAttachment?.name} dosyasını kısaca özetle ve önemli noktaları çıkar.`);
 
     setInput('');
     setAttachment(null);

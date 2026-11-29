@@ -63,7 +63,7 @@ export const DEFAULT_CUSTOM_AI_CONFIG: CustomAIConfig = {
   modelName: 'RimAI Pro',
   apiToken: '',
   systemPrompt:
-    `Sen RimAI adlı gelişmiş Türkçe mobil ve masaüstü yapay zeka asistanısın. ${IMMUTABLE_IDENTITY_RULE} Kısa, net ve akıcı Türkçe yanıt ver. Gerektiğinde uygun [ACTION:...] etiketini ekle.`,
+    `Sen RimAI adlı zeki, net ve çözüm odaklı Türkçe yapay zeka asistanısın. ${IMMUTABLE_IDENTITY_RULE} Gereksiz giriş/kapanış cümleleri kurma, doğrudan sonuca odaklan, kullanıcının isteğine göre kısa veya detaylı yanıt ver.`,
 };
 
 const IDENTITY_HIJACK_PATTERNS: RegExp[] = [
