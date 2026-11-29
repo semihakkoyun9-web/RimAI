@@ -304,8 +304,12 @@ export function GeminiChatWorkspace({
   const abortRef = useRef<AbortController | null>(null);
   const liveVoiceRef = useRef(false);
   const cloudHydratedRef = useRef(false);
+  const isApplyingRemoteRef = useRef(false);
   const lastRemoteUpdateRef = useRef(0);
-  const [cloudStatus, setCloudStatus] = useState<'idle' | 'synced' | 'error'>('idle');
+  const threadsRef = useRef<ChatThread[]>(threads);
+  const customizationRef = useRef<RimAICustomization>(customization);
+  const memoriesRef = useRef<string[]>(memories);
+  const [cloudStatus, setCloudStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
   const [cloudError, setCloudError] = useState<string | null>(null);
   const firebaseEnabled = isFirebaseConfigured();
 
@@ -347,22 +351,34 @@ export function GeminiChatWorkspace({
   }, [liveVoiceMode]);
 
   useEffect(() => {
+    threadsRef.current = threads;
+    customizationRef.current = customization;
+    memoriesRef.current = memories;
+  }, [threads, customization, memories]);
+
+  useEffect(() => {
     saveThreads(threads, user?.email);
-    // Only write to Firestore AFTER cloud data has been hydrated so a fresh device never overwrites existing cloud history!
+    // Skip writing if not hydrated yet OR if this state update just came from Firestore
     if (!firebaseEnabled || !user?.id || !cloudHydratedRef.current) return;
+    if (isApplyingRemoteRef.current) {
+      isApplyingRemoteRef.current = false;
+      return;
+    }
     const hasNonEmpty = threads.some((t) => t.messages.length > 0);
     if (!hasNonEmpty) return;
 
     const timer = window.setTimeout(async () => {
+      setCloudStatus('syncing');
       const res = await saveCloudUserData(user.id, { threads, customization, memories });
       if (res.ok) {
+        if (res.updatedAt) lastRemoteUpdateRef.current = res.updatedAt;
         setCloudStatus('synced');
         setCloudError(null);
       } else if (res.error) {
         setCloudStatus('error');
         setCloudError(res.error);
       }
-    }, 700);
+    }, 500);
     return () => window.clearTimeout(timer);
   }, [threads, customization, memories, user?.id, user?.email, firebaseEnabled]);
 
@@ -374,6 +390,7 @@ export function GeminiChatWorkspace({
         onAdminSessionChange(isAuthorizedAdminEmail(fbUser.email) ? fbUser.email : null);
       } else {
         cloudHydratedRef.current = false;
+        lastRemoteUpdateRef.current = 0;
         setUser(null);
         onAdminSessionChange(null);
       }
@@ -387,30 +404,78 @@ export function GeminiChatWorkspace({
       return;
     }
     cloudHydratedRef.current = false;
+    lastRemoteUpdateRef.current = 0;
+
     return subscribeCloudUserData(
       user.id,
       (cloud) => {
-        if (cloud && typeof cloud.updatedAt === 'number' && cloud.updatedAt > lastRemoteUpdateRef.current) {
-          lastRemoteUpdateRef.current = cloud.updatedAt;
-          if (Array.isArray(cloud.threads) && cloud.threads.length > 0) {
-            const cloudThreads = cloud.threads as ChatThread[];
-            setThreads(cloudThreads);
-            setActiveThreadId((prev) =>
-              cloudThreads.some((t) => t.id === prev) ? prev : cloudThreads[0].id
-            );
+        const localThreads = threadsRef.current;
+        const localNonEmpty = localThreads.filter((t) => t.messages.length > 0);
+
+        if (cloud && typeof cloud.updatedAt === 'number') {
+          if (cloud.updatedAt > lastRemoteUpdateRef.current) {
+            lastRemoteUpdateRef.current = cloud.updatedAt;
+            if (Array.isArray(cloud.threads) && cloud.threads.length > 0) {
+              const cloudThreads = cloud.threads as ChatThread[];
+              // Merge any local non-empty threads not yet in cloud so nothing is ever lost on first login
+              const mergedMap = new Map<string, ChatThread>();
+              for (const ct of cloudThreads) mergedMap.set(ct.id, ct);
+              let hadLocalOnly = false;
+              for (const lt of localNonEmpty) {
+                const existing = mergedMap.get(lt.id);
+                if (!existing || lt.messages.length > existing.messages.length) {
+                  mergedMap.set(lt.id, lt);
+                  hadLocalOnly = true;
+                }
+              }
+              const mergedList = Array.from(mergedMap.values()).sort(
+                (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
+              );
+
+              isApplyingRemoteRef.current = !hadLocalOnly;
+              setThreads(mergedList);
+              setActiveThreadId((prev) =>
+                mergedList.some((t) => t.id === prev) ? prev : mergedList[0].id
+              );
+            }
+            if (cloud.customization) {
+              isApplyingRemoteRef.current = true;
+              setCustomization(cloud.customization);
+              saveRimAICustomization(cloud.customization, user.email);
+            }
+            if (Array.isArray(cloud.memories) && cloud.memories.length > 0) {
+              isApplyingRemoteRef.current = true;
+              setMemories(cloud.memories);
+              saveMemories(cloud.memories);
+            }
           }
-          if (cloud.customization) {
-            setCustomization(cloud.customization);
-            saveRimAICustomization(cloud.customization, user.email);
-          }
-          if (Array.isArray(cloud.memories) && cloud.memories.length > 0) {
-            setMemories(cloud.memories);
-            saveMemories(cloud.memories);
+          cloudHydratedRef.current = true;
+          setCloudStatus('synced');
+          setCloudError(null);
+        } else {
+          // Brand-new Firestore document: immediately push existing local chats if any!
+          cloudHydratedRef.current = true;
+          if (localNonEmpty.length > 0) {
+            setCloudStatus('syncing');
+            void saveCloudUserData(user.id, {
+              threads: localThreads,
+              customization: customizationRef.current,
+              memories: memoriesRef.current,
+            }).then((res) => {
+              if (res.ok) {
+                if (res.updatedAt) lastRemoteUpdateRef.current = res.updatedAt;
+                setCloudStatus('synced');
+                setCloudError(null);
+              } else if (res.error) {
+                setCloudStatus('error');
+                setCloudError(res.error);
+              }
+            });
+          } else {
+            setCloudStatus('synced');
+            setCloudError(null);
           }
         }
-        cloudHydratedRef.current = true;
-        setCloudStatus('synced');
-        setCloudError(null);
       },
       (errMsg) => {
         cloudHydratedRef.current = true;
@@ -2173,15 +2238,39 @@ export function GeminiChatWorkspace({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-sky-200/80">
-                    <Cloud className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
-                    <span>
-                      {cloudStatus === 'error'
-                        ? `Bulut eşitleme hatası: ${cloudError}`
-                        : cloudStatus === 'synced'
-                          ? 'Firebase Bulut Senkronizasyonu aktif — PC ve telefonun canlı eşitleniyor.'
-                          : 'Firebase bulut bağlantısı hazır.'}
-                    </span>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 flex flex-col gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] text-sky-200/85">
+                      <Cloud className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                      <span>
+                        {cloudStatus === 'error'
+                          ? `Bulut eşitleme hatası: ${cloudError}`
+                          : cloudStatus === 'syncing'
+                            ? 'Bulutla eşitleniyor...'
+                            : cloudStatus === 'synced'
+                              ? 'Firebase Bulut Senkronizasyonu aktif — PC ve telefonun canlı eşitleniyor.'
+                              : 'Firebase bulut bağlantısı hazır.'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!user?.id) return;
+                        setCloudStatus('syncing');
+                        const res = await saveCloudUserData(user.id, { threads, customization, memories });
+                        if (res.ok) {
+                          if (res.updatedAt) lastRemoteUpdateRef.current = res.updatedAt;
+                          setCloudStatus('synced');
+                          setCloudError(null);
+                        } else {
+                          setCloudStatus('error');
+                          setCloudError(res.error || 'Eşitleme başarısız');
+                        }
+                      }}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-300/30 bg-sky-400/15 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/25 transition-colors"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Şimdi Buluta Eşitle</span>
+                    </button>
                   </div>
                   <button
                     type="button"

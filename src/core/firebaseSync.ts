@@ -194,10 +194,14 @@ export function subscribeCloudUserData(
   );
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 export async function saveCloudUserData(
   uid: string,
   payload: CloudUserPayload
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; updatedAt?: number; error?: string }> {
   const fb = ensureFirebase();
   if (!fb || !uid) return { ok: false };
   try {
@@ -217,17 +221,17 @@ export async function saveCloudUserData(
         })
       : undefined;
 
-    await setDoc(
-      doc(fb.db, 'rimai_users', uid),
-      {
-        ...(cleanThreads ? { threads: cleanThreads } : {}),
-        ...(payload.customization ? { customization: payload.customization } : {}),
-        ...(payload.memories ? { memories: payload.memories.slice(0, 40) } : {}),
-        updatedAt: Date.now(),
-      },
-      { merge: true }
-    );
-    return { ok: true };
+    const nowTs = Date.now();
+    // Firestore rejects any nested `undefined` field values (e.g. attachmentName: undefined)
+    const sanitizedDoc = stripUndefinedDeep({
+      ...(cleanThreads ? { threads: cleanThreads } : {}),
+      ...(payload.customization ? { customization: payload.customization } : {}),
+      ...(payload.memories ? { memories: payload.memories.slice(0, 40) } : {}),
+      updatedAt: nowTs,
+    });
+
+    await setDoc(doc(fb.db, 'rimai_users', uid), sanitizedDoc, { merge: true });
+    return { ok: true, updatedAt: nowTs };
   } catch (err) {
     return {
       ok: false,
