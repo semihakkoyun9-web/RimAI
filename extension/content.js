@@ -36,20 +36,50 @@
   const state = {
     open: false,
     side: 'right',
-    tab: 'tools', // 'tools' | 'ai' | 'settings'
+    tab: 'ai', // Default: RimAI always open immediately!
     apiUrl: DEFAULT_API_URL,
     adminEmail: '',
     zapping: false,
     zapped: [], // { el, prevDisplay, label }
     dimmerOn: false,
+    ytFocusOn: false,
+    ytSpeed: 1,
     messages: [
       {
         role: 'assistant',
-        content: 'Merhaba! Ben RimAI. Gezdiğin bu sitede öğe silebilir, reklamları gizleyebilir, sayfayı özetleyebilir veya bana istediğini sorabilirsin.',
+        content: 'Merhaba! Ben RimAI. Gezdiğin bu sitede bana istediğini sorabilir veya Araçlar sekmesinden siteye özel araçları kullanabilirsin.',
       },
     ],
     busy: false,
   };
+
+  function detectSiteContext() {
+    const h = window.location.hostname.toLowerCase();
+    if (h.includes('youtube.com') || h.includes('youtu.be')) {
+      return { id: 'youtube', label: 'YouTube Araçları' };
+    }
+    if (h.includes('instagram.com') || h.includes('x.com') || h.includes('twitter.com') || h.includes('tiktok.com') || h.includes('reddit.com')) {
+      return { id: 'social', label: 'Sosyal Medya Araçları' };
+    }
+    return { id: 'general', label: 'Web Araçları' };
+  }
+
+  function setYouTubeSpeed(rate) {
+    state.ytSpeed = rate;
+    document.querySelectorAll('video').forEach((v) => {
+      try { v.playbackRate = rate; } catch {}
+    });
+  }
+
+  function toggleYouTubeFocus() {
+    state.ytFocusOn = !state.ytFocusOn;
+    const selectors = ['#related', '#comments', 'ytd-merch-shelf-renderer', 'ytd-reel-shelf-renderer'];
+    selectors.forEach((sel) => {
+      document.querySelectorAll(sel).forEach((el) => {
+        el.style.display = state.ytFocusOn ? 'none' : '';
+      });
+    });
+  }
 
   // Load saved preferences
   try {
@@ -80,6 +110,14 @@
   host.style.cssText = 'all:initial; position:fixed; z-index:2147483647; top:0; left:0; width:0; height:0;';
   const shadow = host.attachShadow({ mode: 'open' });
   document.documentElement.appendChild(host);
+
+  // Keep #rimai-ext-root attached even if SPA frameworks rewrite documentElement children
+  const keepAliveObserver = new MutationObserver(() => {
+    if (!document.getElementById('rimai-ext-root') && document.documentElement) {
+      document.documentElement.appendChild(host);
+    }
+  });
+  keepAliveObserver.observe(document.documentElement, { childList: true });
 
   // Highlight box + top HUD for live site Screen Zapper
   const zapBox = document.createElement('div');
@@ -448,10 +486,74 @@
     body.className = 'body';
 
     if (state.tab === 'tools') {
-      // 1. Live Site Screen Zapper
+      const site = detectSiteContext();
+
+      // A. SITE-SPECIFIC TOOLS (Auto-activated based on current site)
+      if (site.id === 'youtube') {
+        const ytCard = document.createElement('div');
+        ytCard.className = 'card';
+        ytCard.innerHTML = `<div class="card-title">🎬 YouTube Özel Araçları</div><div class="card-desc">Yalnızca YouTube'da aktif: video hızı ve dikkat dağıtıcıları gizleme.</div>`;
+
+        const speedRow = document.createElement('div');
+        speedRow.className = 'row';
+        [1, 1.5, 2, 2.5].forEach((rate) => {
+          const sb = document.createElement('button');
+          sb.className = state.ytSpeed === rate ? 'btn' : 'btn secondary';
+          sb.textContent = `${rate}x`;
+          sb.onclick = () => {
+            setYouTubeSpeed(rate);
+            statusNote = `Video hızı ${rate}x yapıldı.`;
+            render();
+          };
+          speedRow.appendChild(sb);
+        });
+        ytCard.appendChild(speedRow);
+
+        const focusBtn = document.createElement('button');
+        focusBtn.className = state.ytFocusOn ? 'btn danger' : 'btn';
+        focusBtn.style.marginTop = '8px';
+        focusBtn.textContent = state.ytFocusOn ? 'Önerilenler & Yorumları Göster' : 'Önerilenler & Yorumları Gizle (Odak)';
+        focusBtn.onclick = () => {
+          toggleYouTubeFocus();
+          statusNote = state.ytFocusOn ? 'YouTube odak modu açıldı.' : 'YouTube odak modu kapatıldı.';
+          render();
+        };
+        ytCard.appendChild(focusBtn);
+        body.appendChild(ytCard);
+      } else if (site.id === 'social') {
+        const socCard = document.createElement('div');
+        socCard.className = 'card';
+        socCard.innerHTML = `<div class="card-title">🛡️ Sosyal Medya Araçları</div><div class="card-desc">Bu platformdaki sponsorlu kutuları ve reklam panellerini temizle.</div>`;
+        const bSoc = document.createElement('button');
+        bSoc.className = 'btn';
+        bSoc.textContent = 'Sponsorlu & Reklamları Temizle';
+        bSoc.onclick = () => {
+          const n = cleanAdsOnPage();
+          statusNote = n > 0 ? `${n} reklam/sponsorlu öğe gizlendi.` : 'Sayfada bilinen reklam öğesi bulunmadı.';
+          render();
+        };
+        socCard.appendChild(bSoc);
+        body.appendChild(socCard);
+      } else {
+        const webCard = document.createElement('div');
+        webCard.className = 'card';
+        webCard.innerHTML = `<div class="card-title">🌐 Web Sayfası Temizleyici</div><div class="card-desc">Bu sitedeki reklam çerçevelerini ve çerez kutularını tek tıkla gizler.</div>`;
+        const bWeb = document.createElement('button');
+        bWeb.className = 'btn';
+        bWeb.textContent = 'Reklam & Çerez Perdesini Temizle';
+        bWeb.onclick = () => {
+          const n = cleanAdsOnPage();
+          statusNote = n > 0 ? `${n} reklam/popup öğesi gizlendi.` : 'Bu sayfada bilinen reklam öğesi bulunmadı.';
+          render();
+        };
+        webCard.appendChild(bWeb);
+        body.appendChild(webCard);
+      }
+
+      // B. UNIVERSAL TOOLS (Always available on EVERY site)
       const c1 = document.createElement('div');
       c1.className = 'card';
-      c1.innerHTML = `<div class="card-title">Ekrandan Öğe Sil (Gerçek Site)</div><div class="card-desc">Bu web sitesindeki reklam, popup veya rahatsız edici herhangi bir öğeye tıklayarak anında gizle.</div>`;
+      c1.innerHTML = `<div class="card-title">Ortak Araç: Ekrandan Öğe Sil</div><div class="card-desc">Her sitede aktif — dokunduğun herhangi bir öğeyi anında gizler.</div>`;
       const b1 = document.createElement('button');
       b1.className = 'btn danger';
       b1.textContent = 'Siteden Öğe Seç & Sil';
@@ -473,41 +575,20 @@
       }
       body.appendChild(c1);
 
-      // 2. Ad & Cookie Cleaner
-      const c2 = document.createElement('div');
-      c2.className = 'card';
-      c2.innerHTML = `<div class="card-title">Reklam & Çerez Perdesi Temizle</div><div class="card-desc">Bu sayfadaki bilinen reklam çerçevelerini ve çerez kutularını tek tıkla gizler.</div>`;
-      const b2 = document.createElement('button');
-      b2.className = 'btn';
-      b2.textContent = 'Bu Sayfayı Temizle';
-      b2.onclick = () => {
-        const n = cleanAdsOnPage();
-        statusNote = n > 0 ? `${n} reklam/popup öğesi gizlendi.` : 'Bu sayfada bilinen reklam öğesi bulunmadı.';
-        render();
-      };
-      c2.appendChild(b2);
-      body.appendChild(c2);
-
-      // 3. Summarize Current Page with RimAI
       const c3 = document.createElement('div');
       c3.className = 'card';
-      c3.innerHTML = `<div class="card-title">Bu Sayfayı RimAI ile Özetle</div><div class="card-desc">Açık olan sayfanın metnini okuyup maddeler halinde Türkçe özet çıkarır.</div>`;
-      const b3 = document.createElement('button');
-      b3.className = 'btn';
-      b3.textContent = 'Sayfayı Özetle';
-      b3.onclick = () => {
+      c3.innerHTML = `<div class="card-title">Ortak Araçlar</div>`;
+      const bSum = document.createElement('button');
+      bSum.className = 'btn';
+      bSum.textContent = 'Bu Sayfayı RimAI ile Özetle';
+      bSum.onclick = () => {
         const text = (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 2800);
         state.tab = 'ai';
         render();
         sendChat(`Şu web sayfasını 4 kısa Türkçe maddeyle özetle (${document.title}):\n\n${text}`);
       };
-      c3.appendChild(b3);
-      body.appendChild(c3);
+      c3.appendChild(bSum);
 
-      // 4. Link Cleaner & Reading Filter & Full RimAI
-      const c4 = document.createElement('div');
-      c4.className = 'card';
-      c4.innerHTML = `<div class="card-title">Hızlı Araçlar</div>`;
       const r4 = document.createElement('div');
       r4.className = 'row';
       const bLink = document.createElement('button');
@@ -527,15 +608,15 @@
         render();
       };
       r4.append(bLink, bDim);
-      c4.appendChild(r4);
+      c3.appendChild(r4);
 
       const bFull = document.createElement('button');
       bFull.className = 'btn secondary';
       bFull.style.marginTop = '6px';
       bFull.textContent = 'Tüm 17 Araç İçin RimAI Uygulamasını Aç ↗';
       bFull.onclick = () => window.open(DEFAULT_APP_URL, '_blank');
-      c4.appendChild(bFull);
-      body.appendChild(c4);
+      c3.appendChild(bFull);
+      body.appendChild(c3);
 
       if (statusNote) {
         const s = document.createElement('div');
