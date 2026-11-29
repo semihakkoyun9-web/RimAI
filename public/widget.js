@@ -9,6 +9,7 @@
   const GREETING =
     scriptEl?.getAttribute('data-greeting') ||
     'Merhaba! Ben RimAI. Sana nasıl yardımcı olabilirim?';
+  const SYSTEM_CONTEXT = scriptEl?.getAttribute('data-context') || '';
 
   const host = document.createElement('div');
   host.id = 'rimai-embed-widget';
@@ -92,6 +93,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt,
+          system_prompt: SYSTEM_CONTEXT,
           history: messages.slice(-8),
         }),
       });
