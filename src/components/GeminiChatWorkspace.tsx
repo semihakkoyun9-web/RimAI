@@ -1370,7 +1370,7 @@ export function GeminiChatWorkspace({
                       </div>
                     </div>
 
-                    {msg.role === 'assistant' && !msg.guardBlocked && (
+                    {msg.role === 'assistant' && !msg.guardBlocked && Boolean(msg.content) && (
                       <div className="flex items-center gap-1 px-1">
                         <button
                           type="button"
@@ -1422,11 +1422,11 @@ export function GeminiChatWorkspace({
               ))
             )}
 
-            {isSending && (
+            {isSending && activeThread.messages[activeThread.messages.length - 1]?.role !== 'assistant' && (
               <div className="flex items-center gap-3">
                 <RimAILogo className="h-8 w-8 shrink-0 animate-pulse" />
                 <div className="rounded-2xl border border-sky-300/25 bg-sky-950/40 px-4 py-3 text-xs text-sky-200/80">
-                  RimAI yanıtlıyor...
+                  RimAI hazırlıyor...
                 </div>
               </div>
             )}
