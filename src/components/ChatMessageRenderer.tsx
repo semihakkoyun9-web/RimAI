@@ -1,46 +1,98 @@
 import { useState, type ReactNode } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, FileText, Terminal } from 'lucide-react';
 
-interface CodeBlockProps {
+interface CopyableBlockProps {
   language: string;
-  code: string;
+  content: string;
 }
 
-function CodeBlock({ language, code }: CodeBlockProps) {
+const TEXT_BLOCK_LANGS = new Set(['prompt', 'metin', 'text', 'txt', 'taslak', 'mesaj', 'quote']);
+
+function CopyableBlock({ language, content }: CopyableBlockProps) {
   const [copied, setCopied] = useState(false);
+  const langKey = (language || '').trim().toLowerCase();
+  const isTextPrompt = TEXT_BLOCK_LANGS.has(langKey);
+  const label = isTextPrompt
+    ? langKey === 'prompt'
+      ? 'PROMPT'
+      : 'METİN'
+    : (language || 'KOD').toUpperCase();
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(code).catch(() => {});
+    navigator.clipboard?.writeText(content).catch(() => {});
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
 
   return (
-    <div className="my-2.5 overflow-hidden rounded-xl border border-sky-300/20 bg-[#040a16]/90">
-      <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[11px] text-sky-200/75">
-        <span className="font-mono uppercase tracking-wider">{language || 'kod'}</span>
+    <div className="my-3 overflow-hidden rounded-2xl border border-sky-300/25 bg-[#040a16]/90 shadow-[0_6px_20px_rgba(0,0,0,0.3)]">
+      {/* Top label bar */}
+      <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.04] px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-sky-200/80">
+        <span className="inline-flex items-center gap-1.5">
+          {isTextPrompt ? (
+            <FileText className="h-3.5 w-3.5 text-cyan-300" />
+          ) : (
+            <Terminal className="h-3.5 w-3.5 text-sky-300" />
+          )}
+          <span>{label}</span>
+        </span>
+      </div>
+
+      {/* Block content */}
+      {isTextPrompt ? (
+        <div className="whitespace-pre-wrap px-4 py-3 text-[13.5px] leading-relaxed text-sky-50/95">
+          {content}
+        </div>
+      ) : (
+        <pre className="overflow-x-auto px-4 py-3 text-xs leading-relaxed font-mono text-sky-50/95">
+          <code>{content}</code>
+        </pre>
+      )}
+
+      {/* Bottom Copy Footer Bar */}
+      <div className="flex items-center justify-end border-t border-white/[0.08] bg-white/[0.03] px-3 py-1.5">
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-100 hover:bg-white/10 transition-colors"
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all active:scale-95 ${
+            copied
+              ? 'border-emerald-300/45 bg-emerald-400/20 text-emerald-200'
+              : 'border-sky-300/30 bg-sky-400/15 text-sky-100 hover:bg-sky-400/28'
+          }`}
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-emerald-300" />
+              <Check className="h-3.5 w-3.5" />
               <span>Kopyalandı</span>
             </>
           ) : (
             <>
-              <Copy className="h-3 w-3" />
+              <Copy className="h-3.5 w-3.5" />
               <span>Kopyala</span>
             </>
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 text-xs leading-relaxed font-mono text-sky-50/95">
-        <code>{code}</code>
-      </pre>
     </div>
+  );
+}
+
+function InlineCodeChip({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard?.writeText(code).catch(() => {});
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1200);
+      }}
+      title="Tıkla ve kopyala"
+      className="inline-flex items-center gap-1 rounded-md border border-sky-300/25 bg-sky-400/15 px-1.5 py-0.5 font-mono text-[12px] text-cyan-200 hover:bg-sky-400/25 transition-colors align-baseline"
+    >
+      <span>{code}</span>
+      {copied && <Check className="h-3 w-3 text-emerald-300" />}
+    </button>
   );
 }
 
@@ -63,14 +115,7 @@ function renderInlineFormatting(text: string): ReactNode[] {
         </strong>
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
-      tokens.push(
-        <code
-          key={key++}
-          className="rounded-md border border-sky-300/25 bg-sky-400/15 px-1.5 py-0.5 font-mono text-[12px] text-cyan-200"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
+      tokens.push(<InlineCodeChip key={key++} code={token.slice(1, -1)} />);
     } else if (token.startsWith('*') && token.endsWith('*')) {
       tokens.push(
         <em key={key++} className="italic text-sky-100">
@@ -90,19 +135,44 @@ function renderInlineFormatting(text: string): ReactNode[] {
 function renderTextSegment(segment: string, baseKey: number): ReactNode {
   const lines = segment.split('\n');
   const elements: ReactNode[] = [];
+  let quoteBuffer: string[] = [];
+
+  const flushQuotes = (keySuffix: string) => {
+    if (quoteBuffer.length > 0) {
+      elements.push(
+        <CopyableBlock
+          key={`quote-${baseKey}-${keySuffix}`}
+          language="metin"
+          content={quoteBuffer.join('\n').trim()}
+        />
+      );
+      quoteBuffer = [];
+    }
+  };
 
   lines.forEach((line, idx) => {
     const trimmed = line.trim();
     const k = `${baseKey}-${idx}`;
+
+    if (trimmed.startsWith('> ')) {
+      quoteBuffer.push(trimmed.slice(2));
+      return;
+    }
+    flushQuotes(String(idx));
 
     if (!trimmed) {
       elements.push(<div key={k} className="h-2" />);
       return;
     }
 
+    if (trimmed === '---' || trimmed === '***') {
+      elements.push(<hr key={k} className="my-2.5 border-white/10" />);
+      return;
+    }
+
     if (trimmed.startsWith('### ')) {
       elements.push(
-        <h4 key={k} className="mt-2 mb-1 text-sm font-bold text-cyan-200">
+        <h4 key={k} className="mt-2.5 mb-1 text-sm font-bold text-cyan-200">
           {renderInlineFormatting(trimmed.slice(4))}
         </h4>
       );
@@ -111,7 +181,7 @@ function renderTextSegment(segment: string, baseKey: number): ReactNode {
 
     if (trimmed.startsWith('## ')) {
       elements.push(
-        <h3 key={k} className="mt-2.5 mb-1 text-[15px] font-bold text-white">
+        <h3 key={k} className="mt-3 mb-1 text-[15px] font-bold text-white">
           {renderInlineFormatting(trimmed.slice(3))}
         </h3>
       );
@@ -146,6 +216,7 @@ function renderTextSegment(segment: string, baseKey: number): ReactNode {
     );
   });
 
+  flushQuotes('end');
   return <div key={baseKey}>{elements}</div>;
 }
 
@@ -155,7 +226,8 @@ interface ChatMessageRendererProps {
 
 export function ChatMessageRenderer({ content }: ChatMessageRendererProps) {
   const parts: ReactNode[] = [];
-  const fenceRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+  // Matches both closed ```lang\n...``` blocks AND open streaming ```lang\n... blocks
+  const fenceRegex = /```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)(?:```|$)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let idx = 0;
@@ -164,7 +236,9 @@ export function ChatMessageRenderer({ content }: ChatMessageRendererProps) {
     if (match.index > lastIndex) {
       parts.push(renderTextSegment(content.slice(lastIndex, match.index), idx++));
     }
-    parts.push(<CodeBlock key={`code-${idx++}`} language={match[1]} code={match[2].trimEnd()} />);
+    const lang = match[1] || 'kod';
+    const body = match[2].replace(/\n$/, '');
+    parts.push(<CopyableBlock key={`blk-${idx++}`} language={lang} content={body} />);
     lastIndex = match.index + match[0].length;
   }
 

@@ -227,7 +227,8 @@ export function parseAIActions(replyText: string): {
       });
       return '';
     })
-    .replace(/\s{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 
   return { cleanText, actions };
