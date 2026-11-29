@@ -164,7 +164,7 @@ export interface EdgePreferences {
   displayMode: DisplayMode;
 }
 
-const EDGE_PREFS_STORAGE_KEY = 'rim_ai_edge_prefs_v1';
+const EDGE_PREFS_STORAGE_KEY = 'rim_ai_edge_prefs_v2';
 const ADMIN_SESSION_KEY = 'rim_ai_admin_session_v1';
 
 function createDefaultEdgePrefs(): EdgePreferences {

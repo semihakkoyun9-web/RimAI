@@ -47,7 +47,7 @@ function getDefaultEndpointUrl(): string {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host === 'appassets.androidplatform.net' || (host === 'localhost' && window.location.protocol === 'https:')) {
-      return 'https://rim-ai.vercel.app/api/chat';
+      return 'https://rimai-lime.vercel.app/api/chat';
     }
   }
   return '/api/chat';

@@ -1,5 +1,5 @@
-const DEFAULT_API_URL = 'https://rim-ai.vercel.app/api/chat';
-const DEFAULT_APP_URL = 'https://rim-ai.vercel.app';
+const DEFAULT_API_URL = 'https://rimai-lime.vercel.app/api/chat';
+const DEFAULT_APP_URL = 'https://rimai-lime.vercel.app';
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.id) return;

@@ -7,8 +7,8 @@
   window.__RIMAI_EXT_LOADED__ = true;
 
   const ADMIN_EMAIL = 'semihakkoyun9@gmail.com';
-  const DEFAULT_API_URL = 'https://rim-ai.vercel.app/api/chat';
-  const DEFAULT_APP_URL = 'https://rim-ai.vercel.app';
+  const DEFAULT_API_URL = 'https://rimai-lime.vercel.app/api/chat';
+  const DEFAULT_APP_URL = 'https://rimai-lime.vercel.app';
 
   const AD_SELECTORS = [
     'ins.adsbygoogle',
