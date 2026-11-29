@@ -106,6 +106,7 @@ interface EdgeGlassDrawerProps {
   displayMode: DisplayMode;
   isAppleMobile: boolean;
   isNativeOverlay?: boolean;
+  toolsOnly?: boolean;
   adminEmail: string | null;
   onChangeSide: (side: EdgeSide) => void;
   onChangeHandleTopPercent: (percent: number) => void;
@@ -172,6 +173,7 @@ export function EdgeGlassDrawer({
   displayMode,
   isAppleMobile,
   isNativeOverlay = false,
+  toolsOnly = false,
   adminEmail,
   onChangeSide,
   onChangeHandleTopPercent,
@@ -569,6 +571,9 @@ export function EdgeGlassDrawer({
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-[16px] font-semibold tracking-[-0.02em] text-white shrink-0">
                 Rim<span className="text-sky-300">AI</span>
+                {toolsOnly && (
+                  <span className="ml-1.5 text-xs font-medium text-white/55">Araçlar</span>
+                )}
               </span>
             </div>
 
@@ -589,23 +594,25 @@ export function EdgeGlassDrawer({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSettingsOpen((prev) => !prev);
-                  setIsSearchOpen(false);
-                }}
-                title="Ayarlar"
-                aria-label="Ayarlar menüsü"
-                aria-expanded={isSettingsOpen}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all active:scale-95 ${
-                  isSettingsOpen
-                    ? 'border-sky-300/45 bg-sky-400/25 text-white'
-                    : 'border-white/12 bg-white/[0.06] text-white/75 hover:bg-white/15 hover:text-white'
-                }`}
-              >
-                <Settings className="h-3.5 w-3.5" />
-              </button>
+              {!toolsOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSettingsOpen((prev) => !prev);
+                    setIsSearchOpen(false);
+                  }}
+                  title="Ayarlar"
+                  aria-label="Ayarlar menüsü"
+                  aria-expanded={isSettingsOpen}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all active:scale-95 ${
+                    isSettingsOpen
+                      ? 'border-sky-300/45 bg-sky-400/25 text-white'
+                      : 'border-white/12 bg-white/[0.06] text-white/75 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                </button>
+              )}
 
               {!isFullScreen && (
                 <button
@@ -812,46 +819,48 @@ export function EdgeGlassDrawer({
             </div>
           ) : (
             <>
-              {/* TOP 2 MAIN TABS (Araçlar | RimAI) */}
-              <div className="shrink-0 px-4 pt-3 pb-1 max-w-xl w-full mx-auto">
-                <div
-                  role="tablist"
-                  aria-label="RimAI ana sekmeler"
-                  className="grid grid-cols-2 gap-1 rounded-full border border-white/12 bg-white/[0.05] p-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mainTab === 'tools'}
-                    onClick={() => setMainTab('tools')}
-                    className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                      mainTab === 'tools'
-                        ? 'bg-white/18 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
-                        : 'text-white/55 hover:text-white/85'
-                    }`}
+              {/* TOP 2 MAIN TABS (Araçlar | RimAI) — hidden in toolsOnly sidebar */}
+              {!toolsOnly && (
+                <div className="shrink-0 px-4 pt-3 pb-1 max-w-xl w-full mx-auto">
+                  <div
+                    role="tablist"
+                    aria-label="RimAI ana sekmeler"
+                    className="grid grid-cols-2 gap-1 rounded-full border border-white/12 bg-white/[0.05] p-1"
                   >
-                    <Wrench className="h-3.5 w-3.5" />
-                    Araçlar
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mainTab === 'ai'}
-                    onClick={() => {
-                      setMainTab('ai');
-                      setIsSearchOpen(false);
-                    }}
-                    className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                      mainTab === 'ai'
-                        ? 'bg-sky-400/25 text-white border border-sky-300/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.35)]'
-                        : 'text-white/55 hover:text-white/85'
-                    }`}
-                  >
-                    <Bot className="h-3.5 w-3.5" />
-                    RimAI
-                  </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mainTab === 'tools'}
+                      onClick={() => setMainTab('tools')}
+                      className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                        mainTab === 'tools'
+                          ? 'bg-white/18 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
+                          : 'text-white/55 hover:text-white/85'
+                      }`}
+                    >
+                      <Wrench className="h-3.5 w-3.5" />
+                      Araçlar
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mainTab === 'ai'}
+                      onClick={() => {
+                        setMainTab('ai');
+                        setIsSearchOpen(false);
+                      }}
+                      className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                        mainTab === 'ai'
+                          ? 'bg-sky-400/25 text-white border border-sky-300/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.35)]'
+                          : 'text-white/55 hover:text-white/85'
+                      }`}
+                    >
+                      <Bot className="h-3.5 w-3.5" />
+                      RimAI
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Expandable Mini Search Field */}
               {mainTab === 'tools' && isSearchOpen && !activeTool && (

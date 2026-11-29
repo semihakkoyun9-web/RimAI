@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Brain,
   LogOut,
-  Maximize2,
   Menu,
   MessageSquare,
-  PanelLeft,
-  PanelRight,
   Plus,
   Send,
   Settings,
   ShieldCheck,
+  Sliders,
   Trash2,
   User,
   X,
+  Zap,
 } from 'lucide-react';
-import { RimAILogo } from './RimAILogo';
-import {
-  isAuthorizedAdminEmail,
-  type DisplayMode,
-} from '../core/appContext';
+import { isAuthorizedAdminEmail } from '../core/appContext';
 import {
   checkInputGuardrail,
   extractAutoMemory,
@@ -32,6 +28,22 @@ import {
   type CustomAIConfig,
 } from '../core/customAiClient';
 import type { EdgeSide } from '../core/drawerGesture';
+import {
+  buildCustomizationPrompt,
+  isUserAdmin,
+  loadActiveUser,
+  loadRimAICustomization,
+  loginUser,
+  logoutUser,
+  registerUser,
+  saveRimAICustomization,
+  type RimAICustomization,
+  type RimAIPowerMode,
+  type RimAITone,
+  type RimAIUser,
+  type RimAIVerbosity,
+} from '../core/userAuth';
+import { RimAILogo } from './RimAILogo';
 
 interface ChatThread {
   id: string;
@@ -51,12 +63,14 @@ function getRimAIHost(): RimAIHostBridge | null {
   return (window as unknown as { RimAIHost?: RimAIHostBridge }).RimAIHost ?? null;
 }
 
-const THREADS_STORAGE_KEY = 'rim_ai_threads_v1';
+function threadsKeyFor(email?: string | null): string {
+  return `rim_ai_threads_v1_${(email || 'guest').toLowerCase()}`;
+}
 
-function loadThreads(): ChatThread[] {
+function loadThreads(email?: string | null): ChatThread[] {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
-    const raw = window.localStorage.getItem(THREADS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(threadsKeyFor(email));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.slice(0, 40) : [];
@@ -65,10 +79,10 @@ function loadThreads(): ChatThread[] {
   }
 }
 
-function saveThreads(threads: ChatThread[]): void {
+function saveThreads(threads: ChatThread[], email?: string | null): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(threads.slice(0, 40)));
+    window.localStorage.setItem(threadsKeyFor(email), JSON.stringify(threads.slice(0, 40)));
   } catch {
     // ignore storage errors
   }
@@ -85,10 +99,7 @@ function createEmptyThread(): ChatThread {
 
 interface GeminiChatWorkspaceProps {
   side: EdgeSide;
-  isAppleMobile: boolean;
   adminEmail: string | null;
-  onChangeSide: (side: EdgeSide) => void;
-  onChangeDisplayMode: (mode: DisplayMode) => void;
   onAdminSessionChange: (email: string | null) => void;
 }
 
@@ -101,24 +112,23 @@ const QUICK_PROMPTS = [
 
 export function GeminiChatWorkspace({
   side,
-  isAppleMobile,
   adminEmail,
-  onChangeSide,
-  onChangeDisplayMode,
   onAdminSessionChange,
 }: GeminiChatWorkspaceProps) {
+  const [user, setUser] = useState<RimAIUser | null>(() => loadActiveUser());
+  const [customization, setCustomization] = useState<RimAICustomization>(() =>
+    loadRimAICustomization(loadActiveUser()?.email)
+  );
   const [threads, setThreads] = useState<ChatThread[]>(() => {
-    const saved = loadThreads();
+    const saved = loadThreads(loadActiveUser()?.email);
     return saved.length > 0 ? saved : [createEmptyThread()];
   });
   const [activeThreadId, setActiveThreadId] = useState<string>(() => {
-    const saved = loadThreads();
+    const saved = loadThreads(loadActiveUser()?.email);
     return saved.length > 0 ? saved[0].id : '';
   });
 
-  // Ensure activeThreadId always points to an existing thread
-  const activeThread =
-    threads.find((t) => t.id === activeThreadId) ?? threads[0];
+  const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
 
   const [config, setConfig] = useState<CustomAIConfig>(() => loadCustomAIConfig());
   const [memories, setMemories] = useState<string[]>(() => loadMemories());
@@ -128,9 +138,15 @@ export function GeminiChatWorkspace({
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
+
+  // Real Auth form state
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [nameDraft, setNameDraft] = useState('');
   const [emailDraft, setEmailDraft] = useState('');
+  const [passwordDraft, setPasswordDraft] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
-  const [configSavedNote, setConfigSavedNote] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [settingsSavedNote, setSettingsSavedNote] = useState<string | null>(null);
 
   const [overlayRunning, setOverlayRunning] = useState(() => {
     try {
@@ -142,7 +158,7 @@ export function GeminiChatWorkspace({
   const [overlayNotice, setOverlayNotice] = useState<string | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
-  const isAdmin = Boolean(adminEmail && isAuthorizedAdminEmail(adminEmail));
+  const isAdmin = isUserAdmin(user) || Boolean(adminEmail && isAuthorizedAdminEmail(adminEmail));
 
   useEffect(() => {
     if (!activeThreadId && threads[0]) {
@@ -151,12 +167,50 @@ export function GeminiChatWorkspace({
   }, [activeThreadId, threads]);
 
   useEffect(() => {
-    saveThreads(threads);
-  }, [threads]);
+    saveThreads(threads, user?.email);
+  }, [threads, user?.email]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeThread?.messages.length, isSending]);
+
+  const switchUserContext = (nextUser: RimAIUser | null) => {
+    setUser(nextUser);
+    onAdminSessionChange(nextUser && isAuthorizedAdminEmail(nextUser.email) ? nextUser.email : null);
+    setCustomization(loadRimAICustomization(nextUser?.email));
+    const userThreads = loadThreads(nextUser?.email);
+    const list = userThreads.length > 0 ? userThreads : [createEmptyThread()];
+    setThreads(list);
+    setActiveThreadId(list[0].id);
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const result =
+        authTab === 'register'
+          ? await registerUser(nameDraft, emailDraft, passwordDraft)
+          : await loginUser(emailDraft, passwordDraft);
+      if (!result.ok) {
+        setAuthError(result.error);
+        return;
+      }
+      switchUserContext(result.user);
+      setNameDraft('');
+      setEmailDraft('');
+      setPasswordDraft('');
+      setActiveModal('none');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = () => {
+    logoutUser();
+    switchUserContext(null);
+  };
 
   const handleNewChat = () => {
     const existingEmpty = threads.find((t) => t.messages.length === 0);
@@ -224,7 +278,6 @@ export function GeminiChatWorkspace({
     const historySnapshot = activeThread.messages;
     appendMessageToActive(userMsg, text);
 
-    // Guardrail check
     const guard = checkInputGuardrail(text);
     if (!guard.allowed && guard.safeReply) {
       appendMessageToActive({
@@ -237,18 +290,30 @@ export function GeminiChatWorkspace({
       return;
     }
 
-    // Auto memory extraction
-    const autoMem = extractAutoMemory(text);
     let updatedMemories = memories;
-    if (autoMem && !memories.includes(autoMem)) {
-      updatedMemories = [autoMem, ...memories].slice(0, 40);
-      setMemories(updatedMemories);
-      saveMemories(updatedMemories);
+    if (customization.memoryEnabled) {
+      const autoMem = extractAutoMemory(text);
+      if (autoMem && !memories.includes(autoMem)) {
+        updatedMemories = [autoMem, ...memories].slice(0, 40);
+        setMemories(updatedMemories);
+        saveMemories(updatedMemories);
+      }
     }
+
+    const customizationPrompt = buildCustomizationPrompt(customization, user?.name);
+    const effectiveConfig: CustomAIConfig = {
+      ...config,
+      systemPrompt: `${config.systemPrompt}\n${customizationPrompt}`.trim(),
+    };
 
     setIsSending(true);
     try {
-      const rawReply = await sendToCustomAI(config, historySnapshot, text, updatedMemories);
+      const rawReply = await sendToCustomAI(
+        effectiveConfig,
+        historySnapshot,
+        text,
+        customization.memoryEnabled ? updatedMemories : []
+      );
       const { cleanText, actions } = parseAIActions(rawReply);
 
       for (const act of actions) {
@@ -275,15 +340,13 @@ export function GeminiChatWorkspace({
     }
   };
 
-  const handleAdminLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    if (!isAuthorizedAdminEmail(emailDraft)) {
-      setAuthError('Yetkisiz hesap. Yapay zeka ayarları yalnızca yöneticiye açıktır.');
-      return;
-    }
-    onAdminSessionChange(emailDraft.trim().toLowerCase());
-    setEmailDraft('');
+  const updateCustomization = (patch: Partial<RimAICustomization>) => {
+    setCustomization((prev) => {
+      const next = { ...prev, ...patch };
+      saveRimAICustomization(next, user?.email);
+      return next;
+    });
+    setSettingsSavedNote('RimAI özelleştirmesi kaydedildi.');
   };
 
   const handleToggleNativeOverlay = () => {
@@ -305,14 +368,23 @@ export function GeminiChatWorkspace({
     }
   };
 
+  const powerBadgeLabel =
+    customization.powerMode === 'deep'
+      ? 'RimAI Derin Pro'
+      : customization.powerMode === 'fast'
+        ? 'RimAI Hızlı'
+        : 'RimAI Pro';
+
   const sidebarContent = (
     <div className="flex h-full flex-col bg-gradient-to-b from-[#081226]/95 via-[#070f20]/95 to-[#050b18]/98 border-r border-sky-400/18 text-white">
-      {/* Top: Custom RimAI Logo + Brand */}
       <div className="flex items-center justify-between px-4 pt-4 pb-3">
         <div className="flex items-center gap-2.5">
           <RimAILogo className="h-8 w-8 drop-shadow-[0_0_12px_rgba(56,189,248,0.45)]" />
           <span className="text-[17px] font-extrabold tracking-[-0.02em]">
-            Rim<span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-400 bg-clip-text text-transparent">AI</span>
+            Rim
+            <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-400 bg-clip-text text-transparent">
+              AI
+            </span>
           </span>
         </div>
         <button
@@ -336,9 +408,8 @@ export function GeminiChatWorkspace({
         </button>
       </div>
 
-      {/* Middle: Chat History */}
       <div className="flex-1 overflow-y-auto px-2.5 py-1">
-        <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">
+        <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-200/45">
           Geçmiş
         </div>
         <div className="flex flex-col gap-1">
@@ -366,7 +437,7 @@ export function GeminiChatWorkspace({
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <MessageSquare className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0 text-sky-300/60" />
                   <span className="truncate">{thread.title}</span>
                 </div>
                 <button
@@ -385,24 +456,25 @@ export function GeminiChatWorkspace({
       </div>
 
       {/* Bottom Pinned: Profile & Settings */}
-      <div className="border-t border-white/[0.08] p-3 flex flex-col gap-1.5">
+      <div className="border-t border-sky-400/15 p-3 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={() => {
+            setAuthError(null);
             setActiveModal('profile');
             setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/85 transition-all hover:bg-white/[0.08]"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/85 transition-all hover:bg-sky-400/12"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-400/20 border border-sky-300/35">
-            <User className="h-3.5 w-3.5 text-sky-200" />
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/30 to-blue-500/30 border border-sky-300/45 text-[11px] font-bold text-white">
+            {user ? user.name.slice(0, 1).toUpperCase() : <User className="h-3.5 w-3.5 text-sky-200" />}
           </div>
           <div className="min-w-0 text-left">
             <div className="truncate font-semibold text-white">
-              {isAdmin ? 'Semih Akkoyun' : 'Profil'}
+              {user ? user.name : 'Giriş Yap / Kayıt Ol'}
             </div>
-            <div className="truncate text-[10px] text-white/45">
-              {isAdmin ? 'Yönetici Aktif' : 'Hesap & Yönetici Girişi'}
+            <div className="truncate text-[10px] text-sky-200/55">
+              {user ? (isAdmin ? 'Yönetici • ' : '') + user.email : 'Profilini oluştur'}
             </div>
           </div>
         </button>
@@ -410,15 +482,16 @@ export function GeminiChatWorkspace({
         <button
           type="button"
           onClick={() => {
+            setSettingsSavedNote(null);
             setActiveModal('settings');
             setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/80 transition-all hover:bg-white/[0.08] hover:text-white"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/80 transition-all hover:bg-sky-400/12 hover:text-white"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] border border-white/12">
-            <Settings className="h-3.5 w-3.5 text-white/80" />
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] border border-sky-300/20">
+            <Settings className="h-3.5 w-3.5 text-sky-200" />
           </div>
-          <span>Ayarlar</span>
+          <span>RimAI Ayarları</span>
         </button>
       </div>
     </div>
@@ -426,39 +499,31 @@ export function GeminiChatWorkspace({
 
   return (
     <div className="relative flex h-dvh w-screen overflow-hidden bg-[#040915] text-white">
-      {/* Vibrant Electric Blue / Cyan / Cobalt Ambient Aurora */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(14,165,233,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(37,99,235,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.12),transparent_50%)]"
       />
 
-      {/* Desktop Always-Open Left Sidebar */}
-      <aside className="hidden md:block w-[272px] shrink-0 z-20">
-        {sidebarContent}
-      </aside>
+      <aside className="hidden md:block w-[272px] shrink-0 z-20">{sidebarContent}</aside>
 
-      {/* Mobile Slide-Over Sidebar */}
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileSidebarOpen(false)}
           />
-          <aside className="relative z-50 w-[272px] max-w-[82vw] h-full">
-            {sidebarContent}
-          </aside>
+          <aside className="relative z-50 w-[272px] max-w-[82vw] h-full">{sidebarContent}</aside>
         </div>
       )}
 
       {/* Main Gemini-Style Chat Area */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 h-full">
-        {/* Minimal Top Header */}
-        <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 border-b border-white/[0.06]">
+        <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 border-b border-sky-400/12">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="md:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-white/85"
+              className="md:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-white"
               aria-label="Geçmiş menüsünü aç"
             >
               <Menu className="h-4 w-4" />
@@ -468,13 +533,16 @@ export function GeminiChatWorkspace({
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-[11px] font-medium text-emerald-200">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>RimAI Pro</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveModal('settings')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/12 px-3 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
+          >
+            <Zap className="h-3.5 w-3.5 text-cyan-300" />
+            <span>{powerBadgeLabel}</span>
+          </button>
         </header>
 
-        {/* Chat Stream */}
         <div className="flex-1 overflow-y-auto px-4 py-6">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
             {activeThread.messages.length === 0 ? (
@@ -485,7 +553,7 @@ export function GeminiChatWorkspace({
                 </div>
                 <div>
                   <h1 className="text-2xl md:text-4xl font-extrabold tracking-[-0.03em] text-white">
-                    Merhaba, ben{' '}
+                    {user ? `Merhaba ${user.name.split(' ')[0]}, ben ` : 'Merhaba, ben '}
                     <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
                       RimAI
                     </span>
@@ -551,7 +619,6 @@ export function GeminiChatWorkspace({
           </div>
         </div>
 
-        {/* Bottom Gemini-Style Floating Input Pill */}
         <div className="shrink-0 px-4 pb-5 pt-2">
           <form
             onSubmit={(e) => {
@@ -579,12 +646,12 @@ export function GeminiChatWorkspace({
         </div>
       </div>
 
-      {/* PROFILE MODAL */}
+      {/* REAL AUTH PROFILE MODAL (Sign Up / Sign In / Account) */}
       {activeModal === 'profile' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b101d] p-5 text-white shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h2 className="text-sm font-bold">Profil & Yönetici Hesabı</h2>
+              <h2 className="text-sm font-bold">RimAI Profil & Hesap</h2>
               <button
                 type="button"
                 onClick={() => setActiveModal('none')}
@@ -594,74 +661,281 @@ export function GeminiChatWorkspace({
               </button>
             </div>
 
-            <div className="mt-4 flex flex-col gap-3">
-              {isAdmin ? (
-                <div className="rounded-2xl border border-emerald-300/30 bg-emerald-400/10 p-3.5">
-                  <div className="text-xs font-semibold text-emerald-200">Yönetici Girişi Aktif</div>
-                  <div className="mt-1 text-xs text-white/80">{adminEmail}</div>
-                  <p className="mt-1.5 text-[11px] text-white/60">
-                    Yapay zeka sunucu ayarları Ayarlar menüsünde senin için açık.
+            <div className="mt-4">
+              {user ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center gap-3 rounded-2xl border border-sky-300/25 bg-sky-500/10 p-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 text-base font-bold text-slate-950">
+                      {user.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-white">{user.name}</div>
+                      <div className="truncate text-xs text-sky-200/75">{user.email}</div>
+                      {isAdmin && (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-400/20 border border-emerald-300/35 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                          <ShieldCheck className="h-3 w-3" />
+                          Yönetici Hesabı
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-white/55">
+                    Sohbet geçmişin ve RimAI özelleştirme ayarların bu hesaba özel olarak şifreli şekilde saklanır.
                   </p>
                   <button
                     type="button"
-                    onClick={() => onAdminSessionChange(null)}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20"
+                    onClick={handleLogout}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300/35 bg-rose-500/15 py-2.5 text-xs font-semibold text-rose-100 hover:bg-rose-500/25"
                   >
                     <LogOut className="h-3.5 w-3.5" />
-                    Çıkış Yap
+                    Hesaptan Çıkış Yap
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleAdminLogin} className="flex flex-col gap-2.5">
-                  <p className="text-xs text-white/65">
-                    Yapay zeka ayarları kilitlidir. Yalnızca yetkili yönetici hesabı ile açılır.
-                  </p>
-                  <input
-                    type="email"
-                    value={emailDraft}
-                    onChange={(e) => setEmailDraft(e.target.value)}
-                    placeholder="Yönetici e-posta adresi..."
-                    className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/50 focus:outline-none"
-                  />
-                  {authError && <p className="text-[11px] text-rose-300">{authError}</p>}
-                  <button
-                    type="submit"
-                    className="w-full rounded-xl border border-sky-300/40 bg-sky-400/25 py-2.5 text-xs font-semibold text-white hover:bg-sky-400/35"
-                  >
-                    Giriş Yap
-                  </button>
-                </form>
+                <div className="flex flex-col gap-3.5">
+                  <div className="grid grid-cols-2 gap-1 rounded-full border border-white/12 bg-white/[0.04] p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab('login');
+                        setAuthError(null);
+                      }}
+                      className={`rounded-full py-1.5 text-xs font-semibold transition-all ${
+                        authTab === 'login'
+                          ? 'bg-sky-400/25 text-white border border-sky-300/35'
+                          : 'text-white/60 hover:text-white'
+                      }`}
+                    >
+                      Giriş Yap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthTab('register');
+                        setAuthError(null);
+                      }}
+                      className={`rounded-full py-1.5 text-xs font-semibold transition-all ${
+                        authTab === 'register'
+                          ? 'bg-sky-400/25 text-white border border-sky-300/35'
+                          : 'text-white/60 hover:text-white'
+                      }`}
+                    >
+                      Kayıt Ol
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleAuthSubmit} className="flex flex-col gap-2.5">
+                    {authTab === 'register' && (
+                      <input
+                        type="text"
+                        required
+                        value={nameDraft}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        placeholder="Ad Soyad"
+                        className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/60 focus:outline-none"
+                      />
+                    )}
+                    <input
+                      type="email"
+                      required
+                      value={emailDraft}
+                      onChange={(e) => setEmailDraft(e.target.value)}
+                      placeholder="E-posta adresin"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/60 focus:outline-none"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={passwordDraft}
+                      onChange={(e) => setPasswordDraft(e.target.value)}
+                      placeholder="Şifre (en az 6 karakter)"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/60 focus:outline-none"
+                    />
+                    {authError && <p className="text-[11px] text-rose-300">{authError}</p>}
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="mt-1 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 py-2.5 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
+                    >
+                      {authBusy
+                        ? 'İşleniyor...'
+                        : authTab === 'register'
+                          ? 'Hesap Oluştur ve Giriş Yap'
+                          : 'Giriş Yap'}
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* SETTINGS MODAL */}
+      {/* RIMAI CUSTOMIZATION & POWER SETTINGS MODAL (No Display Mode) */}
       {activeModal === 'settings' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-          <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0b101d] p-5 text-white shadow-2xl flex flex-col gap-4">
+          <div className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h2 className="text-sm font-bold">Ayarlar</h2>
+              <div className="flex items-center gap-2">
+                <Sliders className="h-4 w-4 text-sky-300" />
+                <h2 className="text-sm font-bold">RimAI Özelleştirme & Güçlendirme</h2>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveModal('none');
-                  setConfigSavedNote(null);
-                }}
+                onClick={() => setActiveModal('none')}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.07] text-white/75 hover:bg-white/15"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
+            {/* 1. Power / Boost Mode */}
+            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                <Zap className="h-3.5 w-3.5 text-cyan-300" />
+                <span>Güçlendirme Modu</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'fast', label: 'Hızlı', desc: 'Seri & kısa' },
+                    { id: 'balanced', label: 'Dengeli', desc: 'Akıcı standart' },
+                    { id: 'deep', label: 'Derin Pro', desc: 'Kapsamlı analiz' },
+                  ] as Array<{ id: RimAIPowerMode; label: string; desc: string }>
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => updateCustomization({ powerMode: m.id })}
+                    className={`rounded-xl border p-2.5 text-left transition-all ${
+                      customization.powerMode === m.id
+                        ? 'border-cyan-300/60 bg-sky-400/25 text-white'
+                        : 'border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold">{m.label}</div>
+                    <div className="text-[10px] text-sky-200/65">{m.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 2. Personality / Tone */}
+            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2.5">
+              <div className="text-xs font-bold text-white">Konuşma Üslubu</div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'natural', label: 'Doğal' },
+                    { id: 'friendly', label: 'Samimi' },
+                    { id: 'professional', label: 'Profesyonel' },
+                    { id: 'concise', label: 'Kısa & Net' },
+                    { id: 'technical', label: 'Kod & Teknik' },
+                  ] as Array<{ id: RimAITone; label: string }>
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => updateCustomization({ tone: t.id })}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
+                      customization.tone === t.id
+                        ? 'border-cyan-300/60 bg-sky-400/25 text-white'
+                        : 'border-white/12 bg-white/[0.04] text-white/70 hover:bg-white/[0.09]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 3. Response Length */}
+            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2">
+              <div className="text-xs font-bold text-white">Yanıt Uzunluğu</div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'short', label: 'Kısa' },
+                    { id: 'medium', label: 'Orta' },
+                    { id: 'detailed', label: 'Detaylı' },
+                  ] as Array<{ id: RimAIVerbosity; label: string }>
+                ).map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => updateCustomization({ verbosity: v.id })}
+                    className={`rounded-xl border py-2 text-xs font-semibold transition-all ${
+                      customization.verbosity === v.id
+                        ? 'border-cyan-300/60 bg-sky-400/25 text-white'
+                        : 'border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 4. Memory & Custom Instructions */}
+            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-cyan-300" />
+                  <div>
+                    <div className="text-xs font-bold text-white">Kişisel Hafıza ({memories.length})</div>
+                    <div className="text-[10px] text-sky-200/60">
+                      RimAI tercihlerini hatırlayıp sana özel yanıt versin.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateCustomization({ memoryEnabled: !customization.memoryEnabled })
+                  }
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold border ${
+                    customization.memoryEnabled
+                      ? 'border-emerald-300/45 bg-emerald-400/20 text-emerald-200'
+                      : 'border-white/15 bg-white/[0.06] text-white/60'
+                  }`}
+                >
+                  {customization.memoryEnabled ? 'Açık' : 'Kapalı'}
+                </button>
+              </div>
+
+              {memories.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMemories([]);
+                    saveMemories([]);
+                    setSettingsSavedNote('Kayıtlı hafıza temizlendi.');
+                  }}
+                  className="self-start text-[11px] text-rose-300 hover:underline"
+                >
+                  Kayıtlı hafızayı temizle
+                </button>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-white">Özel Talimat</label>
+                <textarea
+                  rows={2}
+                  value={customization.customInstruction}
+                  onChange={(e) =>
+                    updateCustomization({ customInstruction: e.target.value })
+                  }
+                  placeholder="Örn: Cevapları her zaman maddeler halinde ve kısa örneklerle ver..."
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-sky-300/60 focus:outline-none"
+                />
+              </div>
+            </section>
+
             {/* Android Native Overlay Toggle (APK only) */}
             {Boolean(getRimAIHost()) && (
               <section className="rounded-2xl border border-sky-300/30 bg-sky-400/10 p-3.5 flex flex-col gap-2">
                 <div className="text-xs font-semibold text-white">Android Sistem Kenar Çubuğu</div>
-                <p className="text-[11px] text-white/65">
-                  Diğer uygulamaların üzerinde yüzen kenar çubuğunu başlat/durdur.
-                </p>
                 <button
                   type="button"
                   onClick={handleToggleNativeOverlay}
@@ -677,99 +951,35 @@ export function GeminiChatWorkspace({
               </section>
             )}
 
-            {/* Display Mode */}
-            <section className="rounded-2xl border border-white/12 bg-white/[0.04] p-3.5 flex flex-col gap-2.5">
-              <div className="text-xs font-semibold text-white">Görünüm Modu</div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeDisplayMode('fullscreen')}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-sky-300/45 bg-sky-400/20 py-2.5 text-xs font-semibold text-white"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  Tam Ekran
-                </button>
-                <button
-                  type="button"
-                  disabled={isAppleMobile}
-                  onClick={() => {
-                    if (!isAppleMobile) {
-                      onChangeDisplayMode('drawer');
-                      setActiveModal('none');
-                    }
-                  }}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold ${
-                    isAppleMobile
-                      ? 'border-white/5 bg-white/[0.02] text-white/30 cursor-not-allowed'
-                      : 'border-white/15 bg-white/[0.05] text-white/80 hover:bg-white/10'
-                  }`}
-                >
-                  {side === 'left' ? <PanelLeft className="h-3.5 w-3.5" /> : <PanelRight className="h-3.5 w-3.5" />}
-                  Kenar Çubuğu
-                </button>
-              </div>
-              {!isAppleMobile && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => onChangeSide('left')}
-                    className={`rounded-xl border py-1.5 text-[11px] font-medium ${
-                      side === 'left'
-                        ? 'border-sky-300/40 bg-sky-400/20 text-white'
-                        : 'border-white/10 bg-white/[0.03] text-white/65'
-                    }`}
-                  >
-                    Sol Kenar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeSide('right')}
-                    className={`rounded-xl border py-1.5 text-[11px] font-medium ${
-                      side === 'right'
-                        ? 'border-sky-300/40 bg-sky-400/20 text-white'
-                        : 'border-white/10 bg-white/[0.03] text-white/65'
-                    }`}
-                  >
-                    Sağ Kenar
-                  </button>
-                </div>
-              )}
-            </section>
-
-            {/* Admin-Only AI Server & Prompt Settings */}
+            {/* Admin-Only Server Settings */}
             {isAdmin && (
-              <section className="rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] p-3.5 flex flex-col gap-2.5">
-                <div className="text-xs font-semibold text-emerald-200">
-                  Yapay Zeka Ayarları (Yönetici)
+              <section className="rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] p-3.5 flex flex-col gap-2">
+                <div className="text-xs font-bold text-emerald-200">
+                  Sunucu Ayarları (Yönetici: semihakkoyun9@gmail.com)
                 </div>
-                <label className="text-[11px] text-white/65">Sunucu URL</label>
                 <input
                   type="text"
                   value={config.endpointUrl}
                   onChange={(e) => setConfig((c) => ({ ...c, endpointUrl: e.target.value }))}
                   className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white focus:border-sky-300/50 focus:outline-none"
                 />
-                <label className="text-[11px] text-white/65">Sistem Talimatı (Üslup / Kurallar)</label>
-                <textarea
-                  rows={3}
-                  value={config.systemPrompt}
-                  onChange={(e) => setConfig((c) => ({ ...c, systemPrompt: e.target.value }))}
-                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white focus:border-sky-300/50 focus:outline-none"
-                />
                 <button
                   type="button"
                   onClick={() => {
                     saveCustomAIConfig(config);
-                    setConfigSavedNote('Yapay zeka ayarları kaydedildi.');
+                    setSettingsSavedNote('Yönetici sunucu adresi kaydedildi.');
                   }}
                   className="w-full rounded-xl border border-emerald-300/40 bg-emerald-400/25 py-2 text-xs font-semibold text-white hover:bg-emerald-400/35"
                 >
-                  Ayarları Kaydet
+                  Sunucu Adresini Kaydet
                 </button>
-                {configSavedNote && (
-                  <p className="text-[11px] text-emerald-200">{configSavedNote}</p>
-                )}
               </section>
+            )}
+
+            {settingsSavedNote && (
+              <p className="text-center text-[11px] font-medium text-cyan-200">
+                {settingsSavedNote}
+              </p>
             )}
           </div>
         </div>

@@ -63,16 +63,31 @@ export default function App() {
     ? 'drawer'
     : resolveEffectiveDisplayMode(prefs.displayMode, isAppleMobile);
 
-  if (effectiveDisplayMode === 'fullscreen' && !isNativeOverlay) {
+  if (!isNativeOverlay) {
     return (
-      <GeminiChatWorkspace
-        side={prefs.side}
-        isAppleMobile={isAppleMobile}
-        adminEmail={adminEmail}
-        onChangeSide={handleSideChange}
-        onChangeDisplayMode={handleDisplayModeChange}
-        onAdminSessionChange={handleAdminSessionChange}
-      />
+      <>
+        <GeminiChatWorkspace
+          side={prefs.side}
+          adminEmail={adminEmail}
+          onAdminSessionChange={handleAdminSessionChange}
+        />
+        {!isAppleMobile && (
+          <EdgeGlassDrawer
+            side="right"
+            handleTopPercent={prefs.handleTopPercent}
+            activeAppId="general"
+            displayMode="drawer"
+            isAppleMobile={false}
+            toolsOnly
+            adminEmail={adminEmail}
+            onChangeSide={handleSideChange}
+            onChangeHandleTopPercent={handleTopPercentChange}
+            onChangeActiveApp={handleAppContextChange}
+            onChangeDisplayMode={handleDisplayModeChange}
+            onAdminSessionChange={handleAdminSessionChange}
+          />
+        )}
+      </>
     );
   }
 
