@@ -160,15 +160,15 @@
       width: 360px; max-width: 90vw; height: 86vh; max-height: 760px;
       display: flex; flex-direction: column; overflow: hidden;
       border-radius: 28px; color: #ffffff;
-      background: linear-gradient(160deg, rgba(14, 20, 36, 0.44), rgba(8, 12, 24, 0.56));
-      backdrop-filter: blur(30px) saturate(185%);
-      -webkit-backdrop-filter: blur(30px) saturate(185%);
-      border: 1px solid rgba(255, 255, 255, 0.30);
+      background: rgba(12, 18, 32, 0.14);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
       box-shadow:
-        0 24px 64px rgba(0, 0, 0, 0.36),
-        inset 0 1px 0 rgba(255, 255, 255, 0.38),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.12);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+        0 20px 56px rgba(0, 0, 0, 0.28),
+        0 0 0 1px rgba(15, 23, 42, 0.18),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.65),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.25);
       z-index: 2147483647;
     }
     .panel.right { right: 12px; }
@@ -176,62 +176,80 @@
 
     .header {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 14px;
+      background: rgba(9, 14, 26, 0.68);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
     }
-    .brand { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand span { color: #7dd3fc; }
+    .brand { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; color: #ffffff; text-shadow: 0 1px 4px rgba(0,0,0,0.45); }
+    .brand span { color: #38bdf8; }
     .icon-btn {
       width: 30px; height: 30px; border-radius: 99px; cursor: pointer;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.07); color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.65); color: #ffffff;
       display: inline-flex; align-items: center; justify-content: center;
       font-size: 13px; margin-left: 6px;
     }
-    .icon-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .icon-btn:hover { background: rgba(56, 189, 248, 0.35); }
 
     .tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
       margin: 10px 12px 6px; padding: 4px; border-radius: 99px;
-      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(9, 14, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
     }
     .tab-btn {
-      border: none; border-radius: 99px; padding: 7px 10px; cursor: pointer;
-      font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.65); background: transparent;
+      border: none; border-radius: 99px; padding: 8px 10px; cursor: pointer;
+      font-size: 12.5px; font-weight: 700; color: rgba(255, 255, 255, 0.82); background: transparent;
     }
-    .tab-btn.active { background: rgba(56, 189, 248, 0.24); color: #fff; }
+    .tab-btn.active {
+      background: rgba(14, 165, 233, 0.45);
+      border: 1px solid rgba(125, 211, 252, 0.55);
+      color: #ffffff;
+    }
 
     .body { flex: 1; overflow-y: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
     .card {
-      border-radius: 18px; padding: 12px;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      border-radius: 18px; padding: 13px;
+      background: rgba(9, 14, 26, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
-    .card-title { font-size: 12.5px; font-weight: 600; color: #fff; margin-bottom: 4px; }
-    .card-desc { font-size: 11px; color: rgba(255, 255, 255, 0.62); line-height: 1.45; margin-bottom: 9px; }
+    .card-title { font-size: 13px; font-weight: 700; color: #ffffff; margin-bottom: 5px; }
+    .card-desc { font-size: 11.5px; color: rgba(241, 245, 249, 0.90); line-height: 1.45; margin-bottom: 10px; }
     .btn {
       width: 100%; border-radius: 12px; padding: 9px 12px; cursor: pointer;
-      font-size: 12px; font-weight: 600; color: #fff;
-      border: 1px solid rgba(125, 211, 252, 0.35);
-      background: rgba(56, 189, 248, 0.2);
+      font-size: 12.5px; font-weight: 700; color: #ffffff;
+      border: 1px solid rgba(125, 211, 252, 0.55);
+      background: rgba(14, 165, 233, 0.42);
     }
-    .btn:hover { background: rgba(56, 189, 248, 0.32); }
-    .btn.danger { border-color: rgba(251, 113, 133, 0.4); background: rgba(244, 63, 94, 0.24); }
-    .btn.secondary { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08); }
+    .btn:hover { background: rgba(14, 165, 233, 0.60); }
+    .btn.danger { border-color: rgba(251, 113, 133, 0.65); background: rgba(225, 29, 72, 0.48); }
+    .btn.danger:hover { background: rgba(225, 29, 72, 0.68); }
+    .btn.secondary { border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.14); }
+    .btn.secondary:hover { background: rgba(255, 255, 255, 0.24); }
     .row { display: flex; gap: 6px; margin-top: 6px; }
-    .status { font-size: 11px; color: #7dd3fc; margin-top: 6px; }
+    .status {
+      font-size: 11.5px; font-weight: 600; color: #bae6fd; margin-top: 4px;
+      background: rgba(9, 14, 26, 0.78); padding: 8px 10px; border-radius: 12px;
+      border: 1px solid rgba(125, 211, 252, 0.35);
+    }
 
     .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-    .msg { padding: 9px 11px; border-radius: 14px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; max-width: 90%; }
-    .msg.user { align-self: flex-end; background: rgba(56, 189, 248, 0.26); border: 1px solid rgba(125, 211, 252, 0.35); }
-    .msg.assistant { align-self: flex-start; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); }
-    .chat-form { display: flex; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .msg { padding: 10px 12px; border-radius: 14px; font-size: 12.5px; font-weight: 500; line-height: 1.5; white-space: pre-wrap; max-width: 92%; color: #ffffff; }
+    .msg.user { align-self: flex-end; background: rgba(14, 165, 233, 0.78); border: 1px solid rgba(125, 211, 252, 0.55); }
+    .msg.assistant { align-self: flex-start; background: rgba(9, 14, 26, 0.80); border: 1px solid rgba(255, 255, 255, 0.24); }
+    .chat-form {
+      display: flex; gap: 6px; padding: 8px; border-radius: 16px;
+      background: rgba(9, 14, 26, 0.78); border: 1px solid rgba(255, 255, 255, 0.24);
+    }
     .input {
-      flex: 1; border-radius: 12px; padding: 9px 10px; font-size: 12px; color: #fff;
-      background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+      flex: 1; border-radius: 10px; padding: 9px 10px; font-size: 12.5px; color: #ffffff;
+      background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.26);
       outline: none;
     }
-    .input:focus { border-color: rgba(125, 211, 252, 0.55); }
+    .input::placeholder { color: rgba(241, 245, 249, 0.72); }
+    .input:focus { border-color: rgba(125, 211, 252, 0.75); }
 
     .zap-hud {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
