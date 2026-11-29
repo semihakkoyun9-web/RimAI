@@ -1,16 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brain,
+  Check,
+  Copy,
+  Download,
   LogOut,
   Menu,
   MessageSquare,
+  Mic,
+  MicOff,
+  Pencil,
+  Pin,
   Plus,
+  RotateCcw,
+  Search,
   Send,
   Settings,
   ShieldCheck,
   Sliders,
   Trash2,
   User,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from 'lucide-react';
@@ -43,12 +54,14 @@ import {
   type RimAIUser,
   type RimAIVerbosity,
 } from '../core/userAuth';
+import { ChatMessageRenderer } from './ChatMessageRenderer';
 import { RimAILogo } from './RimAILogo';
 
 interface ChatThread {
   id: string;
   title: string;
   updatedAt: number;
+  pinned?: boolean;
   messages: ChatMessage[];
 }
 
@@ -58,9 +71,29 @@ interface RimAIHostBridge {
   isOverlayRunning: () => boolean;
 }
 
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
 function getRimAIHost(): RimAIHostBridge | null {
   if (typeof window === 'undefined') return null;
   return (window as unknown as { RimAIHost?: RimAIHostBridge }).RimAIHost ?? null;
+}
+
+function getSpeechRecognitionCtor(): (new () => BrowserSpeechRecognition) | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => BrowserSpeechRecognition;
+    webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
 function threadsKeyFor(email?: string | null): string {
@@ -73,7 +106,7 @@ function loadThreads(email?: string | null): ChatThread[] {
     const raw = window.localStorage.getItem(threadsKeyFor(email));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, 40) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, 60) : [];
   } catch {
     return [];
   }
@@ -82,7 +115,7 @@ function loadThreads(email?: string | null): ChatThread[] {
 function saveThreads(threads: ChatThread[], email?: string | null): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(threadsKeyFor(email), JSON.stringify(threads.slice(0, 40)));
+    window.localStorage.setItem(threadsKeyFor(email), JSON.stringify(threads.slice(0, 60)));
   } catch {
     // ignore storage errors
   }
@@ -93,8 +126,46 @@ function createEmptyThread(): ChatThread {
     id: `chat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: 'Yeni Sohbet',
     updatedAt: Date.now(),
+    pinned: false,
     messages: [],
   };
+}
+
+function groupThreadsByDate(threads: ChatThread[]): Array<{ label: string; items: ChatThread[] }> {
+  const pinned: ChatThread[] = [];
+  const today: ChatThread[] = [];
+  const yesterday: ChatThread[] = [];
+  const week: ChatThread[] = [];
+  const older: ChatThread[] = [];
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 86_400_000;
+  const startOfWeek = startOfToday - 7 * 86_400_000;
+
+  const sorted = [...threads].sort((a, b) => b.updatedAt - a.updatedAt);
+
+  for (const t of sorted) {
+    if (t.pinned) {
+      pinned.push(t);
+    } else if (t.updatedAt >= startOfToday) {
+      today.push(t);
+    } else if (t.updatedAt >= startOfYesterday) {
+      yesterday.push(t);
+    } else if (t.updatedAt >= startOfWeek) {
+      week.push(t);
+    } else {
+      older.push(t);
+    }
+  }
+
+  return [
+    { label: 'Sabitlenenler', items: pinned },
+    { label: 'Bugün', items: today },
+    { label: 'Dün', items: yesterday },
+    { label: 'Son 7 Gün', items: week },
+    { label: 'Daha Eski', items: older },
+  ].filter((g) => g.items.length > 0);
 }
 
 interface GeminiChatWorkspaceProps {
@@ -106,7 +177,7 @@ interface GeminiChatWorkspaceProps {
 const QUICK_PROMPTS = [
   'Bana bugün için verimli bir çalışma planı hazırla',
   'Karmaşık bir konuyu 3 basit maddede açıkla',
-  'Kısa ve etkileyici bir proje açıklaması yaz',
+  'React ile temiz bir buton bileşeni örneği yaz',
   'Kod yazarken hızlanmak için en iyi ipuçları neler?',
 ];
 
@@ -130,16 +201,23 @@ export function GeminiChatWorkspace({
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
 
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
   const [config, setConfig] = useState<CustomAIConfig>(() => loadCustomAIConfig());
   const [memories, setMemories] = useState<string[]>(() => loadMemories());
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
 
-  // Real Auth form state
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
   const [nameDraft, setNameDraft] = useState('');
   const [emailDraft, setEmailDraft] = useState('');
@@ -158,6 +236,8 @@ export function GeminiChatWorkspace({
   const [overlayNotice, setOverlayNotice] = useState<string | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const isAdmin = isUserAdmin(user) || Boolean(adminEmail && isAuthorizedAdminEmail(adminEmail));
 
   useEffect(() => {
@@ -173,6 +253,36 @@ export function GeminiChatWorkspace({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeThread?.messages.length, isSending]);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 150)}px`;
+    }
+  }, [input]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        window.speechSynthesis?.cancel();
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  const filteredGroups = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    const matched = q
+      ? threads.filter(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            t.messages.some((m) => m.content.toLowerCase().includes(q))
+        )
+      : threads;
+    return groupThreadsByDate(matched);
+  }, [threads, historyQuery]);
 
   const switchUserContext = (nextUser: RimAIUser | null) => {
     setUser(nextUser);
@@ -225,6 +335,27 @@ export function GeminiChatWorkspace({
     setMobileSidebarOpen(false);
   };
 
+  const handleTogglePin = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setThreads((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t))
+    );
+  };
+
+  const handleStartRename = (thread: ChatThread, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setRenamingId(thread.id);
+    setRenameDraft(thread.title);
+  };
+
+  const handleCommitRename = (id: string) => {
+    const clean = renameDraft.trim();
+    if (clean) {
+      setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, title: clean.slice(0, 50) } : t)));
+    }
+    setRenamingId(null);
+  };
+
   const handleDeleteThread = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setThreads((prev) => {
@@ -241,58 +372,83 @@ export function GeminiChatWorkspace({
     });
   };
 
-  const appendMessageToActive = (msg: ChatMessage, autoTitle?: string) => {
-    const targetId = activeThread.id;
-    setThreads((prev) =>
-      prev.map((t) => {
-        if (t.id !== targetId) return t;
-        const title =
-          t.messages.length === 0 && autoTitle
-            ? autoTitle.slice(0, 36) + (autoTitle.length > 36 ? '…' : '')
-            : t.title;
-        return {
-          ...t,
-          title,
-          updatedAt: Date.now(),
-          messages: [...t.messages, msg],
-        };
-      })
-    );
+  const handleExportThread = () => {
+    if (!activeThread || activeThread.messages.length === 0) return;
+    const lines = [
+      `# ${activeThread.title}`,
+      '',
+      ...activeThread.messages.map(
+        (m) => `### ${m.role === 'user' ? user?.name || 'Kullanıcı' : 'RimAI'} (${m.timestamp})\n${m.content}\n`
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rimai-${activeThread.title.toLowerCase().replace(/[^a-z0-9]+/gi, '-').slice(0, 28) || 'sohbet'}.md`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const handleSend = async (customText?: string) => {
-    const text = (customText ?? input).trim();
-    if (!text || isSending) return;
+  const handleCopyMessage = (msg: ChatMessage) => {
+    navigator.clipboard?.writeText(msg.content).catch(() => {});
+    setCopiedMsgId(msg.id);
+    window.setTimeout(() => setCopiedMsgId(null), 1500);
+  };
 
-    setInput('');
-    setErrorMsg(null);
-
-    const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      content: text,
-      timestamp: now,
-    };
-
-    const historySnapshot = activeThread.messages;
-    appendMessageToActive(userMsg, text);
-
-    const guard = checkInputGuardrail(text);
-    if (!guard.allowed && guard.safeReply) {
-      appendMessageToActive({
-        id: `g-${Date.now()}`,
-        role: 'assistant',
-        content: guard.safeReply,
-        timestamp: now,
-        guardBlocked: true,
-      });
+  const handleSpeakMessage = (msg: ChatMessage) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speakingMsgId === msg.id) {
+      window.speechSynthesis.cancel();
+      setSpeakingMsgId(null);
       return;
     }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(msg.content.replace(/[`*_#]/g, ''));
+    utter.lang = 'tr-TR';
+    utter.rate = 1.04;
+    utter.onend = () => setSpeakingMsgId(null);
+    utter.onerror = () => setSpeakingMsgId(null);
+    setSpeakingMsgId(msg.id);
+    window.speechSynthesis.speak(utter);
+  };
 
+  const handleToggleVoiceInput = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setErrorMsg('Tarayıcın sesli yazmayı desteklemiyor.');
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = 'tr-TR';
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (e) => {
+      const spoken = e.results?.[0]?.[0]?.transcript?.trim();
+      if (spoken) {
+        setInput((prev) => (prev ? `${prev} ${spoken}` : spoken));
+      }
+    };
+    rec.onerror = () => setIsListening(false);
+    rec.onend = () => setIsListening(false);
+    recognitionRef.current = rec;
+    setIsListening(true);
+    rec.start();
+  };
+
+  const runModelRequest = async (
+    targetThreadId: string,
+    historyBefore: ChatMessage[],
+    userPrompt: string
+  ) => {
     let updatedMemories = memories;
     if (customization.memoryEnabled) {
-      const autoMem = extractAutoMemory(text);
+      const autoMem = extractAutoMemory(userPrompt);
       if (autoMem && !memories.includes(autoMem)) {
         updatedMemories = [autoMem, ...memories].slice(0, 40);
         setMemories(updatedMemories);
@@ -310,8 +466,8 @@ export function GeminiChatWorkspace({
     try {
       const rawReply = await sendToCustomAI(
         effectiveConfig,
-        historySnapshot,
-        text,
+        historyBefore,
+        userPrompt,
         customization.memoryEnabled ? updatedMemories : []
       );
       const { cleanText, actions } = parseAIActions(rawReply);
@@ -327,17 +483,105 @@ export function GeminiChatWorkspace({
         }
       }
 
-      appendMessageToActive({
+      const replyMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: 'assistant',
         content: cleanText || rawReply,
         timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-      });
+      };
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === targetThreadId
+            ? { ...t, updatedAt: Date.now(), messages: [...t.messages, replyMsg] }
+            : t
+        )
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'RimAI sunucusuna ulaşılamadı.');
     } finally {
       setIsSending(false);
     }
+  };
+
+  const handleSend = async (customText?: string) => {
+    const text = (customText ?? input).trim();
+    if (!text || isSending) return;
+
+    setInput('');
+    setErrorMsg(null);
+
+    const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: text,
+      timestamp: now,
+    };
+
+    const targetId = activeThread.id;
+    const historySnapshot = activeThread.messages;
+
+    setThreads((prev) =>
+      prev.map((t) => {
+        if (t.id !== targetId) return t;
+        const title =
+          t.messages.length === 0
+            ? text.slice(0, 38) + (text.length > 38 ? '…' : '')
+            : t.title;
+        return {
+          ...t,
+          title,
+          updatedAt: Date.now(),
+          messages: [...t.messages, userMsg],
+        };
+      })
+    );
+
+    const guard = checkInputGuardrail(text);
+    if (!guard.allowed && guard.safeReply) {
+      const blockedMsg: ChatMessage = {
+        id: `g-${Date.now()}`,
+        role: 'assistant',
+        content: guard.safeReply,
+        timestamp: now,
+        guardBlocked: true,
+      };
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === targetId
+            ? { ...t, updatedAt: Date.now(), messages: [...t.messages, blockedMsg] }
+            : t
+        )
+      );
+      return;
+    }
+
+    await runModelRequest(targetId, historySnapshot, text);
+  };
+
+  const handleRegenerate = async (assistantMsgId: string) => {
+    if (isSending) return;
+    const idx = activeThread.messages.findIndex((m) => m.id === assistantMsgId);
+    if (idx <= 0) return;
+
+    // Find the preceding user message
+    let userIdx = idx - 1;
+    while (userIdx >= 0 && activeThread.messages[userIdx].role !== 'user') {
+      userIdx -= 1;
+    }
+    if (userIdx < 0) return;
+
+    const targetUserMsg = activeThread.messages[userIdx];
+    const keptMessages = activeThread.messages.slice(0, userIdx + 1);
+    const historyBefore = activeThread.messages.slice(0, userIdx);
+
+    setErrorMsg(null);
+    setThreads((prev) =>
+      prev.map((t) => (t.id === activeThread.id ? { ...t, messages: keptMessages } : t))
+    );
+
+    await runModelRequest(activeThread.id, historyBefore, targetUserMsg.content);
   };
 
   const updateCustomization = (patch: Partial<RimAICustomization>) => {
@@ -397,7 +641,8 @@ export function GeminiChatWorkspace({
         </button>
       </div>
 
-      <div className="px-3 pb-3">
+      {/* New Chat + Search History */}
+      <div className="px-3 pb-2.5 flex flex-col gap-2">
         <button
           type="button"
           onClick={handleNewChat}
@@ -406,53 +651,116 @@ export function GeminiChatWorkspace({
           <Plus className="h-4 w-4 text-cyan-300" />
           <span>Yeni Sohbet</span>
         </button>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/45" />
+          <input
+            type="search"
+            value={historyQuery}
+            onChange={(e) => setHistoryQuery(e.target.value)}
+            placeholder="Geçmişte ara..."
+            className="w-full rounded-xl border border-white/10 bg-white/[0.04] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-sky-200/40 focus:border-sky-300/45 focus:outline-none"
+          />
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2.5 py-1">
-        <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-200/45">
-          Geçmiş
-        </div>
-        <div className="flex flex-col gap-1">
-          {threads.map((thread) => {
-            const isActive = thread.id === activeThread?.id;
-            return (
-              <div
-                key={thread.id}
-                onClick={() => {
-                  setActiveThreadId(thread.id);
-                  setMobileSidebarOpen(false);
-                }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setActiveThreadId(thread.id);
-                    setMobileSidebarOpen(false);
-                  }
-                }}
-                className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-sky-400/18 text-white border border-sky-300/30 font-semibold'
-                    : 'text-white/70 hover:bg-white/[0.06] hover:text-white border border-transparent'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <MessageSquare className="h-3.5 w-3.5 shrink-0 text-sky-300/60" />
-                  <span className="truncate">{thread.title}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => handleDeleteThread(thread.id, e)}
-                  title="Sohbeti sil"
-                  aria-label="Sohbeti sil"
-                  className="opacity-0 group-hover:opacity-100 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white/50 hover:bg-white/10 hover:text-rose-300 transition-opacity"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
+      {/* Grouped History List */}
+      <div className="flex-1 overflow-y-auto px-2.5 py-1 flex flex-col gap-3">
+        {filteredGroups.length === 0 ? (
+          <div className="px-3 py-6 text-center text-xs text-white/40">
+            Aramaya uygun sohbet bulunamadı.
+          </div>
+        ) : (
+          filteredGroups.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-200/45">
+                {group.label}
               </div>
-            );
-          })}
-        </div>
+              {group.items.map((thread) => {
+                const isActive = thread.id === activeThread?.id;
+                const isRenaming = renamingId === thread.id;
+                return (
+                  <div
+                    key={thread.id}
+                    onClick={() => {
+                      if (!isRenaming) {
+                        setActiveThreadId(thread.id);
+                        setMobileSidebarOpen(false);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !isRenaming) {
+                        setActiveThreadId(thread.id);
+                        setMobileSidebarOpen(false);
+                      }
+                    }}
+                    className={`group flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-sky-400/18 text-white border border-sky-300/30 font-semibold'
+                        : 'text-white/75 hover:bg-white/[0.06] hover:text-white border border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      {thread.pinned ? (
+                        <Pin className="h-3 w-3 shrink-0 text-cyan-300" />
+                      ) : (
+                        <MessageSquare className="h-3.5 w-3.5 shrink-0 text-sky-300/55" />
+                      )}
+                      {isRenaming ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onBlur={() => handleCommitRename(thread.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleCommitRename(thread.id);
+                            if (e.key === 'Escape') setRenamingId(null);
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full rounded bg-white/10 px-1.5 py-0.5 text-xs text-white focus:outline-none"
+                        />
+                      ) : (
+                        <span className="truncate">{thread.title}</span>
+                      )}
+                    </div>
+
+                    {!isRenaming && (
+                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleTogglePin(thread.id, e)}
+                          title={thread.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-cyan-300"
+                        >
+                          <Pin className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleStartRename(thread, e)}
+                          title="Yeniden adlandır"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-sky-200"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteThread(thread.id, e)}
+                          title="Sohbeti sil"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-rose-300"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))
+        )}
       </div>
 
       {/* Bottom Pinned: Profile & Settings */}
@@ -504,7 +812,7 @@ export function GeminiChatWorkspace({
         className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(14,165,233,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(37,99,235,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.12),transparent_50%)]"
       />
 
-      <aside className="hidden md:block w-[272px] shrink-0 z-20">{sidebarContent}</aside>
+      <aside className="hidden md:block w-[280px] shrink-0 z-20">{sidebarContent}</aside>
 
       {mobileSidebarOpen && (
         <div className="fixed inset-0 z-40 flex md:hidden">
@@ -512,41 +820,59 @@ export function GeminiChatWorkspace({
             className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileSidebarOpen(false)}
           />
-          <aside className="relative z-50 w-[272px] max-w-[82vw] h-full">{sidebarContent}</aside>
+          <aside className="relative z-50 w-[280px] max-w-[84vw] h-full">{sidebarContent}</aside>
         </div>
       )}
 
       {/* Main Gemini-Style Chat Area */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 h-full">
         <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 border-b border-sky-400/12">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="md:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-white"
+              className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-white"
               aria-label="Geçmiş menüsünü aç"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-[16px] font-bold tracking-[-0.02em]">
+            <span className="text-[16px] font-bold tracking-[-0.02em] shrink-0">
               Rim<span className="text-sky-300">AI</span>
             </span>
+            {activeThread.messages.length > 0 && (
+              <span className="hidden sm:inline-block truncate text-xs text-sky-200/55 border-l border-white/10 pl-2.5">
+                {activeThread.title}
+              </span>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveModal('settings')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/12 px-3 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
-          >
-            <Zap className="h-3.5 w-3.5 text-cyan-300" />
-            <span>{powerBadgeLabel}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {activeThread.messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportThread}
+                title="Sohbeti Markdown (.md) olarak indir"
+                className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-sky-100/80 hover:bg-white/10"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Dışa Aktar</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveModal('settings')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/12 px-3 py-1 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
+            >
+              <Zap className="h-3.5 w-3.5 text-cyan-300" />
+              <span>{powerBadgeLabel}</span>
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto px-4 py-6">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
             {activeThread.messages.length === 0 ? (
-              <div className="mt-12 md:mt-20 flex flex-col items-center text-center gap-6">
+              <div className="mt-10 md:mt-16 flex flex-col items-center text-center gap-6">
                 <div className="relative">
                   <div className="absolute -inset-3 rounded-full bg-sky-500/25 blur-2xl" />
                   <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_24px_rgba(56,189,248,0.55)]" />
@@ -585,17 +911,71 @@ export function GeminiChatWorkspace({
                   {msg.role === 'assistant' && (
                     <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.4)]" />
                   )}
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
-                      msg.role === 'user'
-                        ? 'bg-gradient-to-br from-sky-500/45 to-blue-600/45 border border-sky-300/45 text-white shadow-[0_6px_24px_rgba(14,165,233,0.22)]'
-                        : 'bg-sky-950/40 border border-sky-300/20 text-white/95'
-                    }`}
-                  >
-                    <div>{msg.content}</div>
-                    <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
-                      {msg.timestamp}
+                  <div className={`max-w-[86%] flex flex-col gap-1.5 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                    <div
+                      className={`w-full rounded-2xl px-4 py-3 ${
+                        msg.role === 'user'
+                          ? 'bg-gradient-to-br from-sky-500/45 to-blue-600/45 border border-sky-300/45 text-white text-sm leading-relaxed whitespace-pre-wrap shadow-[0_6px_24px_rgba(14,165,233,0.22)]'
+                          : 'bg-sky-950/45 border border-sky-300/22 text-white/95'
+                      }`}
+                    >
+                      {msg.role === 'assistant' ? (
+                        <ChatMessageRenderer content={msg.content} />
+                      ) : (
+                        <div>{msg.content}</div>
+                      )}
+                      <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
+                        {msg.timestamp}
+                      </div>
                     </div>
+
+                    {msg.role === 'assistant' && !msg.guardBlocked && (
+                      <div className="flex items-center gap-1 px-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyMessage(msg)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
+                        >
+                          {copiedMsgId === msg.id ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-300" />
+                              <span>Kopyalandı</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              <span>Kopyala</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRegenerate(msg.id)}
+                          disabled={isSending}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors disabled:opacity-40"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          <span>Yeniden Üret</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSpeakMessage(msg)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
+                        >
+                          {speakingMsgId === msg.id ? (
+                            <>
+                              <VolumeX className="h-3 w-3 text-rose-300" />
+                              <span>Sustur</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="h-3 w-3" />
+                              <span>Dinle</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))
@@ -619,21 +999,42 @@ export function GeminiChatWorkspace({
           </div>
         </div>
 
+        {/* Smart Multi-line Input + Voice Mic */}
         <div className="shrink-0 px-4 pb-5 pt-2">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSend();
             }}
-            className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-3xl border border-sky-400/30 bg-[#081326]/90 px-4 py-2.5 shadow-[0_12px_40px_rgba(14,165,233,0.18)] focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)] transition-all"
+            className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-3xl border border-sky-400/30 bg-[#081326]/90 px-4 py-2.5 shadow-[0_12px_40px_rgba(14,165,233,0.18)] focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)] transition-all"
           >
-            <input
-              type="text"
+            <textarea
+              ref={textareaRef}
+              rows={1}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="RimAI'ye bir şey sor..."
-              className="flex-1 bg-transparent text-sm text-white placeholder:text-sky-200/45 focus:outline-none"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder="RimAI'ye bir şey sor... (Yeni satır: Shift+Enter)"
+              className="flex-1 resize-none bg-transparent py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
             />
+            <button
+              type="button"
+              onClick={handleToggleVoiceInput}
+              title={isListening ? 'Dinlemeyi durdur' : 'Sesle yaz (Türkçe)'}
+              aria-label="Sesle yaz"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
+                isListening
+                  ? 'border-rose-300/60 bg-rose-500/30 text-rose-100 animate-pulse'
+                  : 'border-white/12 bg-white/[0.06] text-sky-200/80 hover:bg-white/15 hover:text-white'
+              }`}
+            >
+              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
             <button
               type="submit"
               disabled={!input.trim() || isSending}
@@ -646,7 +1047,7 @@ export function GeminiChatWorkspace({
         </div>
       </div>
 
-      {/* REAL AUTH PROFILE MODAL (Sign Up / Sign In / Account) */}
+      {/* REAL AUTH PROFILE MODAL */}
       {activeModal === 'profile' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl">
@@ -680,7 +1081,7 @@ export function GeminiChatWorkspace({
                     </div>
                   </div>
                   <p className="text-[11px] text-white/55">
-                    Sohbet geçmişin ve RimAI özelleştirme ayarların bu hesaba özel olarak şifreli şekilde saklanır.
+                    Sohbet geçmişin ve RimAI özelleştirme ayarların bu hesaba özel olarak saklanır.
                   </p>
                   <button
                     type="button"
@@ -772,7 +1173,7 @@ export function GeminiChatWorkspace({
         </div>
       )}
 
-      {/* RIMAI CUSTOMIZATION & POWER SETTINGS MODAL (No Display Mode) */}
+      {/* RIMAI CUSTOMIZATION & POWER SETTINGS MODAL */}
       {activeModal === 'settings' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
           <div className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4">
@@ -790,7 +1191,6 @@ export function GeminiChatWorkspace({
               </button>
             </div>
 
-            {/* 1. Power / Boost Mode */}
             <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-white">
                 <Zap className="h-3.5 w-3.5 text-cyan-300" />
@@ -821,7 +1221,6 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            {/* 2. Personality / Tone */}
             <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2.5">
               <div className="text-xs font-bold text-white">Konuşma Üslubu</div>
               <div className="flex flex-wrap gap-1.5">
@@ -850,7 +1249,6 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            {/* 3. Response Length */}
             <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2">
               <div className="text-xs font-bold text-white">Yanıt Uzunluğu</div>
               <div className="grid grid-cols-3 gap-2">
@@ -877,7 +1275,6 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            {/* 4. Memory & Custom Instructions */}
             <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -932,7 +1329,6 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            {/* Android Native Overlay Toggle (APK only) */}
             {Boolean(getRimAIHost()) && (
               <section className="rounded-2xl border border-sky-300/30 bg-sky-400/10 p-3.5 flex flex-col gap-2">
                 <div className="text-xs font-semibold text-white">Android Sistem Kenar Çubuğu</div>
@@ -951,7 +1347,6 @@ export function GeminiChatWorkspace({
               </section>
             )}
 
-            {/* Admin-Only Server Settings */}
             {isAdmin && (
               <section className="rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] p-3.5 flex flex-col gap-2">
                 <div className="text-xs font-bold text-emerald-200">
