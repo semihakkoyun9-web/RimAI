@@ -23,6 +23,13 @@
     background-color: #04060c;
     overscroll-behavior: none;
   }
+
+  html.native-overlay,
+  html.native-overlay body,
+  html.native-overlay #root {
+    background-color: transparent !important;
+    background: transparent !important;
+  }
 }
 
 /* VisionOS / Obsidian Liquid Glass Surfaces */

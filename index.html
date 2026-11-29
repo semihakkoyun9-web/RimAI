@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>RimAI</title>
+    <script>
+      if (window.location.search.indexOf('overlay=1') !== -1) {
+        document.documentElement.classList.add('native-overlay');
+      }
+    </script>
     <meta name="theme-color" content="#04060c" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

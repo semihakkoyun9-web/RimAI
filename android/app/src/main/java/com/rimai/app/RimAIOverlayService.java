@@ -39,6 +39,7 @@ public class RimAIOverlayService extends Service {
     private WebView overlayWebView;
     private boolean panelVisible = false;
     private String edgeSide = "right";
+    private final java.util.List<View> blockerBoxes = new java.util.ArrayList<>();
 
     @Override
     public void onCreate() {
@@ -197,7 +198,16 @@ public class RimAIOverlayService extends Service {
             });
 
             overlayWebView.addJavascriptInterface(new OverlayBridge(), "RimAIOverlay");
+            overlayWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             overlayWebView.loadUrl("https://appassets.androidplatform.net/index.html?overlay=1&side=" + edgeSide);
+
+            panelContainer.setOnTouchListener((v, event) -> {
+                if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                    hideOverlayPanel();
+                    return true;
+                }
+                return false;
+            });
 
             panelContainer.addView(overlayWebView, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -209,17 +219,103 @@ public class RimAIOverlayService extends Service {
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int panelWidth = Math.min(dp(376), (int) (dm.widthPixels * 0.86f));
+        int panelHeight = (int) (dm.heightPixels * 0.86f);
+
         WindowManager.LayoutParams panelParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
+                panelWidth,
+                panelHeight,
                 type,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                 PixelFormat.TRANSLUCENT
         );
+        panelParams.gravity = ("left".equals(edgeSide) ? Gravity.START : Gravity.END) | Gravity.CENTER_VERTICAL;
+        panelParams.x = dp(8);
         panelParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 
         windowManager.addView(panelContainer, panelParams);
+    }
+
+    private void addFloatingBlockerBox() {
+        FrameLayout box = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.argb(235, 6, 10, 20));
+        bg.setStroke(dp(1), Color.argb(120, 255, 255, 255));
+        bg.setCornerRadius(dp(16));
+        box.setBackground(bg);
+
+        android.widget.TextView closeBtn = new android.widget.TextView(this);
+        closeBtn.setText("×");
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setTextSize(16);
+        closeBtn.setGravity(Gravity.CENTER);
+        closeBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+        );
+        closeLp.gravity = Gravity.END | Gravity.TOP;
+        box.addView(closeBtn, closeLp);
+
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                dp(260),
+                dp(110),
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+        );
+        lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+        lp.y = dp(180) + (blockerBoxes.size() * dp(28));
+
+        closeBtn.setOnClickListener(v -> {
+            if (box.isAttachedToWindow()) {
+                windowManager.removeView(box);
+            }
+            blockerBoxes.remove(box);
+        });
+
+        box.setOnTouchListener(new View.OnTouchListener() {
+            private int startX, startY;
+            private float touchX, touchY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = lp.x;
+                        startY = lp.y;
+                        touchX = event.getRawX();
+                        touchY = event.getRawY();
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        lp.x = startX + (int) (event.getRawX() - touchX);
+                        lp.y = startY + (int) (event.getRawY() - touchY);
+                        windowManager.updateViewLayout(box, lp);
+                        return true;
+                }
+                return false;
+            }
+        });
+
+        blockerBoxes.add(box);
+        windowManager.addView(box, lp);
+        hideOverlayPanel();
+    }
+
+    private void clearAllBlockerBoxes() {
+        for (View box : blockerBoxes) {
+            if (box.isAttachedToWindow()) {
+                windowManager.removeView(box);
+            }
+        }
+        blockerBoxes.clear();
     }
 
     private void hideOverlayPanel() {
@@ -238,6 +334,20 @@ public class RimAIOverlayService extends Service {
         public void hidePanel() {
             if (panelContainer != null) {
                 panelContainer.post(() -> hideOverlayPanel());
+            }
+        }
+
+        @JavascriptInterface
+        public void addBlockerBox() {
+            if (panelContainer != null) {
+                panelContainer.post(() -> addFloatingBlockerBox());
+            }
+        }
+
+        @JavascriptInterface
+        public void clearBlockerBoxes() {
+            if (panelContainer != null) {
+                panelContainer.post(() -> clearAllBlockerBoxes());
             }
         }
     }
@@ -277,6 +387,7 @@ public class RimAIOverlayService extends Service {
     @Override
     public void onDestroy() {
         isRunning = false;
+        clearAllBlockerBoxes();
         if (panelContainer != null && panelContainer.isAttachedToWindow()) {
             windowManager.removeView(panelContainer);
         }

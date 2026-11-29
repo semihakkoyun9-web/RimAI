@@ -473,8 +473,8 @@ export function EdgeGlassDrawer({
 
   return (
     <>
-      {/* 1. IDLE EDGE HANDLE (Only in Kenar Çubuğu mode) */}
-      {!isFullScreen && (
+      {/* 1. IDLE EDGE HANDLE (Only in Web/Desktop Kenar Çubuğu mode) */}
+      {!isFullScreen && !isNativeOverlay && (
         <button
           type="button"
           data-rimai-protected="true"
@@ -502,8 +502,8 @@ export function EdgeGlassDrawer({
         </button>
       )}
 
-      {/* 2. BACKDROP OVERLAY (Only in Kenar Çubuğu mode) */}
-      {!isFullScreen && (
+      {/* 2. BACKDROP OVERLAY (Only in Web/Desktop Kenar Çubuğu mode — never darken Android screen) */}
+      {!isFullScreen && !isNativeOverlay && (
         <div
           data-testid="drawer-backdrop"
           data-rimai-protected="true"
@@ -522,7 +522,7 @@ export function EdgeGlassDrawer({
       <div
         data-rimai-protected="true"
         className={
-          isFullScreen
+          isFullScreen || isNativeOverlay
             ? 'fixed inset-0 z-50 flex'
             : `fixed inset-y-0 z-50 flex items-center pointer-events-none ${
                 isLeft ? 'left-0' : 'right-0'
@@ -541,19 +541,21 @@ export function EdgeGlassDrawer({
           data-side={side}
           onPointerDown={handleDrawerPointerDown}
           style={{
-            transform: `translate3d(${currentTranslateX}px, 0, 0)`,
+            transform: isNativeOverlay ? 'translate3d(0, 0, 0)' : `translate3d(${currentTranslateX}px, 0, 0)`,
             transition:
-              isDragging || isFullScreen
+              isDragging || isFullScreen || isNativeOverlay
                 ? 'none'
                 : 'transform 460ms cubic-bezier(0.22, 1.12, 0.36, 1)',
-            pointerEvents: effectiveOpen || isDragging ? 'auto' : 'none',
+            pointerEvents: effectiveOpen || isDragging || isNativeOverlay ? 'auto' : 'none',
           }}
           className={`glass-obsidian relative flex flex-col overflow-hidden text-white ${
             isFullScreen
               ? 'h-dvh w-screen rounded-none border-0'
-              : `w-[88vw] max-w-[404px] h-[93dvh] my-auto rounded-[32px] border border-white/18 ${
-                  isLeft ? 'ml-2.5' : 'mr-2.5'
-                }`
+              : isNativeOverlay
+                ? 'h-full w-full rounded-[28px] border border-white/18'
+                : `w-[88vw] max-w-[404px] h-[93dvh] my-auto rounded-[32px] border border-white/18 ${
+                    isLeft ? 'ml-2.5' : 'mr-2.5'
+                  }`
           }`}
         >
           {/* VisionOS top specular edge highlight */}

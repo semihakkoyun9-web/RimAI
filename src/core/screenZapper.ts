@@ -13,8 +13,10 @@ export interface ZappedEntry {
 export function isProtectedRimAIElement(el: Element | null): boolean {
   if (!el) return true;
   if (el === document.documentElement || el === document.body) return true;
-  if (el.id === 'root') return true;
-  return Boolean(el.closest('[data-rimai-protected="true"]'));
+  if (el.id === 'root' || el.tagName === 'MAIN') return true;
+  if (el.closest('[data-rimai-protected="true"]')) return true;
+  if (el.querySelector('[data-rimai-protected="true"]')) return true;
+  return false;
 }
 
 export function describeElementForLabel(el: HTMLElement): string {

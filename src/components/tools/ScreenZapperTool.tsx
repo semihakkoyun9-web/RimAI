@@ -28,10 +28,24 @@ interface HighlightRect {
   label: string;
 }
 
+interface NativeOverlayBlocker {
+  addBlockerBox?: () => void;
+  clearBlockerBoxes?: () => void;
+  hidePanel?: () => void;
+}
+
+function getNativeBlocker(): NativeOverlayBlocker | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as { RimAIOverlay?: NativeOverlayBlocker };
+  return w.RimAIOverlay?.addBlockerBox ? w.RimAIOverlay : null;
+}
+
 export function ScreenZapperTool({
   onMinimizeDrawer,
   onRestoreDrawer,
 }: ScreenZapperToolProps) {
+  const nativeBlocker = getNativeBlocker();
+  const [nativeBoxCount, setNativeBoxCount] = useState(0);
   const [isPicking, setIsPicking] = useState(false);
   const [zapped, setZapped] = useState<ZappedEntry[]>([]);
   const [highlight, setHighlight] = useState<HighlightRect | null>(null);
@@ -126,6 +140,46 @@ export function ScreenZapperTool({
     restoreAllZappedEntries(zapped);
     setZapped([]);
   };
+
+  if (nativeBlocker) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="rounded-2xl border border-rose-300/25 bg-rose-500/10 p-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-100">
+            <Eraser className="h-4 w-4 shrink-0 text-rose-300" />
+            <span>Ekran Kapatıcı (Android Sistem)</span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-white/70">
+            Herhangi bir uygulamanın (YouTube, Chrome, oyun vb.) üzerindeki rahatsız edici reklam veya alanı kapatmak için taşınabilir koyu örtü kutusu ekler. Kutuyu parmağınla sürükleyip <strong>×</strong> ile kaldırabilirsin.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              nativeBlocker.addBlockerBox?.();
+              setNativeBoxCount((c) => c + 1);
+            }}
+            className="mt-3 min-h-[42px] w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-rose-300/40 bg-rose-500/25 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-rose-500/35 active:scale-[0.98]"
+          >
+            <Crosshair className="h-4 w-4" />
+            Ekrana Kapatıcı Kutu Ekle
+          </button>
+          {nativeBoxCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                nativeBlocker.clearBlockerBoxes?.();
+                setNativeBoxCount(0);
+              }}
+              className="mt-2 min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-300/35 bg-emerald-400/15 px-3 py-1.5 text-xs font-semibold text-emerald-100"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Tüm Kapatıcı Kutuları Kaldır ({nativeBoxCount})
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
