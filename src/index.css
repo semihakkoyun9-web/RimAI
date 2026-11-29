@@ -134,6 +134,91 @@
 .animate-orb-breathe {
   animation: orb-breathe 2.2s ease-in-out infinite;
 }
+
+@keyframes aurora-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes aurora-drift-alt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(-26px, 20px, 0) scale(0.95);
+    opacity: 0.78;
+  }
+}
+
+@keyframes star-twinkle {
+  0%, 100% {
+    opacity: 0.18;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes halo-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    filter: blur(14px);
+    transform: scale(0.995);
+  }
+  50% {
+    opacity: 0.85;
+    filter: blur(20px);
+    transform: scale(1.015);
+  }
+}
+
+@keyframes cursor-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.15;
+  }
+}
+
+.animate-aurora {
+  animation: aurora-drift 14s ease-in-out infinite;
+}
+
+.animate-aurora-alt {
+  animation: aurora-drift-alt 18s ease-in-out infinite;
+}
+
+.animate-star {
+  animation: star-twinkle var(--twinkle-dur, 4s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+.animate-halo {
+  animation: halo-breathe 4.5s ease-in-out infinite;
+}
+
+.animate-typing-cursor {
+  animation: cursor-blink 0.85s steps(2, start) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora,
+  .animate-aurora-alt,
+  .animate-star,
+  .animate-halo,
+  .animate-orb-breathe {
+    animation: none;
+  }
+}
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

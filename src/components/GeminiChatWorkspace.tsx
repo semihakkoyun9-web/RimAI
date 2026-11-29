@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Brain,
   Check,
@@ -83,6 +84,7 @@ import {
   parseChatAttachment,
   type ParsedAttachment,
 } from '../core/fileAttachmentParser';
+import { AmbientStarfield } from './AmbientStarfield';
 import { ChatMessageRenderer } from './ChatMessageRenderer';
 import { RimAILogo } from './RimAILogo';
 
@@ -1224,16 +1226,14 @@ export function GeminiChatWorkspace({
 
   return (
     <div className="relative flex h-dvh w-screen overflow-hidden bg-[#040915] text-white">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(14,165,233,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(37,99,235,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.12),transparent_50%)]"
-      />
+      <AmbientStarfield />
 
-      {/* Desktop Collapsible Left Sidebar (Full or Compact Icon Rail) */}
-      <aside
-        className={`hidden md:block shrink-0 z-20 transition-all duration-300 ${
-          sidebarCollapsed ? 'w-[68px]' : 'w-[280px]'
-        }`}
+      {/* Desktop Collapsible Left Sidebar (Spring Animated Width) */}
+      <motion.aside
+        initial={false}
+        animate={{ width: sidebarCollapsed ? 68 : 280 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+        className="hidden md:block shrink-0 z-20 overflow-hidden"
       >
         {sidebarCollapsed ? (
           <div className="flex h-full flex-col items-center justify-between bg-gradient-to-b from-[#081226]/95 to-[#050b18]/98 border-r border-sky-400/18 py-4">
@@ -1288,17 +1288,31 @@ export function GeminiChatWorkspace({
         ) : (
           sidebarContent
         )}
-      </aside>
+      </motion.aside>
 
-      {mobileSidebarOpen && (
-        <div className="fixed inset-0 z-40 flex md:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileSidebarOpen(false)}
-          />
-          <aside className="relative z-50 w-[280px] max-w-[84vw] h-full">{sidebarContent}</aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <div className="fixed inset-0 z-40 flex md:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setMobileSidebarOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: -290 }}
+              animate={{ x: 0 }}
+              exit={{ x: -290 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              className="relative z-50 w-[280px] max-w-[84vw] h-full shadow-2xl"
+            >
+              {sidebarContent}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Main Gemini-Style Chat Area */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 h-full">
@@ -1498,9 +1512,21 @@ export function GeminiChatWorkspace({
                       )}
                       {msg.role === 'assistant' ? (
                         msg.content ? (
-                          <ChatMessageRenderer content={msg.content} />
+                          <div>
+                            <ChatMessageRenderer content={msg.content} />
+                            {isSending &&
+                              msg.id === activeThread.messages[activeThread.messages.length - 1]?.id && (
+                                <span
+                                  aria-hidden="true"
+                                  className="animate-typing-cursor inline-block ml-1 h-4 w-1.5 rounded-sm bg-cyan-300 align-middle"
+                                />
+                              )}
+                          </div>
                         ) : (
-                          <span className="text-xs text-sky-200/70 animate-pulse">RimAI yazıyor...</span>
+                          <span className="inline-flex items-center gap-1.5 text-xs text-sky-200/80">
+                            <span>RimAI yazıyor</span>
+                            <span className="animate-typing-cursor inline-block h-3.5 w-1.5 rounded-sm bg-cyan-300" />
+                          </span>
                         )
                       ) : (
                         <div>{msg.content}</div>
@@ -1668,23 +1694,31 @@ export function GeminiChatWorkspace({
               </div>
             )}
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSend();
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragOver(true);
-              }}
-              onDragLeave={() => setIsDragOver(false)}
-              onDrop={handleDrop}
-              className={`relative flex w-full items-center gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.18)] transition-all ${
-                isDragOver
-                  ? 'border-cyan-300 bg-sky-900/50 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
-                  : 'border-sky-400/30 bg-[#081326]/90 focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)]'
-              }`}
-            >
+            <div className="relative w-full">
+              {/* Living breathing Gemini-style luminous blue halo around chat input */}
+              <div
+                aria-hidden="true"
+                className={`animate-halo pointer-events-none absolute -inset-1 rounded-[28px] bg-gradient-to-r from-cyan-400/35 via-sky-500/40 to-blue-600/35 transition-opacity duration-500 ${
+                  isSending ? 'opacity-95' : 'opacity-55'
+                }`}
+              />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSend();
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={handleDrop}
+                className={`relative flex w-full items-center gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.18)] transition-all ${
+                  isDragOver
+                    ? 'border-cyan-300 bg-sky-900/60 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
+                    : 'border-sky-400/35 bg-[#071122]/92 focus-within:border-cyan-300/75'
+                }`}
+              >
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1710,8 +1744,15 @@ export function GeminiChatWorkspace({
                   <Plus className="h-4 w-4" />
                 </button>
 
-                {plusMenuOpen && (
-                  <div className="absolute bottom-12 left-0 z-50 w-64 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1">
+                <AnimatePresence>
+                  {plusMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.94 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.94 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                      className="absolute bottom-12 left-0 z-50 w-64 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1"
+                    >
                     <button
                       type="button"
                       onClick={() => {
@@ -1778,8 +1819,9 @@ export function GeminiChatWorkspace({
                         </div>
                       </button>
                     )}
-                  </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </div>
 
               <textarea
@@ -1835,14 +1877,28 @@ export function GeminiChatWorkspace({
                 </button>
               )}
             </form>
+            </div>
           </div>
         </div>
       </div>
 
       {/* LIVE VOICE ORB OVERLAY */}
-      {liveVoiceMode && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040915]/92 backdrop-blur-2xl p-6 animate-msg-enter">
-          <div className="flex flex-col items-center gap-8 text-center">
+      <AnimatePresence>
+        {liveVoiceMode && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040915]/92 backdrop-blur-2xl p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 16 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 12 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="flex flex-col items-center gap-8 text-center"
+            >
             <div className="relative flex h-44 w-44 items-center justify-center">
               <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-400 via-sky-500 to-blue-600 opacity-30 blur-2xl animate-pulse" />
               <div className="animate-orb-breathe relative flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/40 via-sky-500/45 to-blue-700/60 border border-cyan-200/50">
@@ -1881,14 +1937,30 @@ export function GeminiChatWorkspace({
                 Canlı Sesi Kapat
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* REAL AUTH PROFILE MODAL */}
-      {activeModal === 'profile' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl">
+      {/* REAL AUTH PROFILE MODAL (Spring Animated) */}
+      <AnimatePresence>
+        {activeModal === 'profile' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setActiveModal('none')}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 14 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl"
+            >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h2 className="text-sm font-bold">RimAI Profil & Hesap</h2>
               <button
@@ -2022,14 +2094,30 @@ export function GeminiChatWorkspace({
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* RIMAI CUSTOMIZATION & POWER SETTINGS MODAL */}
-      {activeModal === 'settings' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-          <div className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4">
+      {/* RIMAI CUSTOMIZATION & POWER SETTINGS MODAL (Spring Animated) */}
+      <AnimatePresence>
+        {activeModal === 'settings' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setActiveModal('none')}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 14 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4"
+            >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
                 <Sliders className="h-4 w-4 text-sky-300" />
@@ -2229,9 +2317,10 @@ export function GeminiChatWorkspace({
                 {settingsSavedNote}
               </p>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
