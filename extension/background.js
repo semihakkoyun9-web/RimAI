@@ -25,7 +25,19 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'RIMAI_CAPTURE_TAB') {
+    const winId = sender?.tab?.windowId ?? null;
+    chrome.tabs.captureVisibleTab(winId, { format: 'jpeg', quality: 60 }, (dataUrl) => {
+      if (chrome.runtime.lastError || !dataUrl) {
+        sendResponse({ ok: false, error: chrome.runtime.lastError?.message || 'Ekran görüntüsü alınamadı.' });
+        return;
+      }
+      sendResponse({ ok: true, dataUrl });
+    });
+    return true;
+  }
+
   if (message?.type === 'RIMAI_CHAT') {
     const endpoint = (message.endpointUrl || DEFAULT_API_URL).trim();
     fetch(endpoint, {
@@ -34,6 +46,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       body: JSON.stringify({
         prompt: message.prompt,
         system_prompt: message.systemPrompt || '',
+        image_data_url: message.imageDataUrl || undefined,
         history: Array.isArray(message.history) ? message.history.slice(-8) : [],
       }),
     })

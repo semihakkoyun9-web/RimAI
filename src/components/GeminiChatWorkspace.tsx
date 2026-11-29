@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Mic,
   MicOff,
+  Monitor,
   Paperclip,
   Pencil,
   Pin,
@@ -452,6 +453,55 @@ export function GeminiChatWorkspace({
     recognitionRef.current = rec;
     setIsListening(true);
     rec.start();
+  };
+
+  const handleCaptureScreen = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setErrorMsg('Bu cihazda ekran yakalama desteklenmiyor; ekran görüntüsü için 📎 butonunu kullanabilirsin.');
+      return;
+    }
+    setErrorMsg(null);
+    setIsParsingFile(true);
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 1, max: 5 } },
+        audio: false,
+      });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise((r) => setTimeout(r, 150));
+
+      const maxDim = 1024;
+      let width = video.videoWidth || 1280;
+      let height = video.videoHeight || 720;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx?.drawImage(video, 0, 0, width, height);
+      stream.getTracks().forEach((t) => t.stop());
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      setAttachment({
+        name: 'ekran-goruntusu.jpg',
+        type: 'image',
+        sizeLabel: `${width}×${height}`,
+        imageDataUrl: dataUrl,
+        summaryInfo: `Canlı ekran yakalandı (${width}×${height})`,
+      });
+      setImageGenMode(false);
+    } catch {
+      // User cancelled screen picker
+    } finally {
+      setIsParsingFile(false);
+    }
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1208,6 +1258,15 @@ export function GeminiChatWorkspace({
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white transition-all"
               >
                 <Paperclip className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleCaptureScreen}
+                title="Ekranını yakala ve RimAI'ye göster"
+                aria-label="Ekranı yakala"
+                className="hidden sm:flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white transition-all"
+              >
+                <Monitor className="h-4 w-4" />
               </button>
               <button
                 type="button"

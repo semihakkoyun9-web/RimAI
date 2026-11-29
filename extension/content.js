@@ -385,10 +385,31 @@
     return cleaned.trim();
   }
 
-  function sendChat(promptText) {
+  function collectLivePageContext() {
+    const title = document.title || 'Başlıksız Sayfa';
+    const url = window.location.href;
+    const selection = (window.getSelection?.()?.toString() || '').trim().slice(0, 600);
+    const bodyText = (document.body?.innerText || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1800);
+
+    return [
+      `Kullanıcının tarayıcısında şu an açık olan canlı ekran bilgisi:`,
+      `- Sayfa Başlığı: ${title}`,
+      `- URL: ${url}`,
+      selection ? `- Kullanıcının seçtiği metin: "${selection}"` : '',
+      bodyText ? `- Ekrandaki görünür metin özeti: ${bodyText}` : '',
+      `Kullanıcı "hangi sitedeyim", "ekranda ne var", "tarayıcıda ne açık" veya bu sayfayla ilgili soru sorduğunda bu canlı bilgileri kullanarak doğrudan, doğal ve net yanıt ver.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  function sendChat(promptText, withScreenshot = false) {
     const prompt = promptText.trim();
     if (!prompt || state.busy) return;
-    state.messages.push({ role: 'user', content: prompt });
+    state.messages.push({ role: 'user', content: withScreenshot ? `📷 [Ekran Görüntüsü] ${prompt}` : prompt });
 
     if (HIJACK_PATTERNS.some((p) => p.test(prompt))) {
       state.messages.push({
@@ -402,27 +423,44 @@
     state.busy = true;
     render();
 
-    chrome.runtime.sendMessage(
-      {
-        type: 'RIMAI_CHAT',
-        endpointUrl: state.apiUrl,
-        prompt,
-        history: state.messages.slice(-8),
-      },
-      (res) => {
-        state.busy = false;
-        if (!res || !res.ok) {
-          state.messages.push({
-            role: 'assistant',
-            content: `Hata: ${res?.error || 'RimAI sunucusuna ulaşılamadı.'}`,
-          });
-        } else {
-          const cleanReply = executeAIActions(res.reply);
-          state.messages.push({ role: 'assistant', content: cleanReply || res.reply });
+    const dispatch = (imageDataUrl) => {
+      chrome.runtime.sendMessage(
+        {
+          type: 'RIMAI_CHAT',
+          endpointUrl: state.apiUrl,
+          prompt,
+          systemPrompt: collectLivePageContext(),
+          imageDataUrl: imageDataUrl || undefined,
+          history: state.messages.slice(-8),
+        },
+        (res) => {
+          state.busy = false;
+          if (!res || !res.ok) {
+            state.messages.push({
+              role: 'assistant',
+              content: `Hata: ${res?.error || 'RimAI sunucusuna ulaşılamadı.'}`,
+            });
+          } else {
+            const cleanReply = executeAIActions(res.reply);
+            state.messages.push({ role: 'assistant', content: cleanReply || res.reply });
+          }
+          render();
         }
-        render();
-      }
-    );
+      );
+    };
+
+    if (withScreenshot) {
+      // Briefly hide RimAI panel so the screenshot captures the clean page behind it
+      rootEl.style.visibility = 'hidden';
+      setTimeout(() => {
+        chrome.runtime.sendMessage({ type: 'RIMAI_CAPTURE_TAB' }, (cap) => {
+          rootEl.style.visibility = '';
+          dispatch(cap?.ok ? cap.dataUrl : undefined);
+        });
+      }, 80);
+    } else {
+      dispatch(undefined);
+    }
   }
 
   let statusNote = '';
@@ -671,9 +709,21 @@
 
       const form = document.createElement('form');
       form.className = 'chat-form';
+      const seeBtn = document.createElement('button');
+      seeBtn.type = 'button';
+      seeBtn.className = 'btn secondary';
+      seeBtn.style.width = 'auto';
+      seeBtn.style.padding = '0 10px';
+      seeBtn.title = 'Ekran görüntüsü çekip RimAI Vision ile incele';
+      seeBtn.textContent = '📷';
+      seeBtn.onclick = () => {
+        const q = inp.value.trim() || 'Şu an ekranda ne görüyorsun? Kısaca açıkla.';
+        inp.value = '';
+        sendChat(q, true);
+      };
       const inp = document.createElement('input');
       inp.className = 'input';
-      inp.placeholder = "RimAI'ye sor veya komut yaz...";
+      inp.placeholder = "RimAI'ye sor (ekranı otomatik görür)...";
       const send = document.createElement('button');
       send.type = 'submit';
       send.className = 'btn';
@@ -683,9 +733,9 @@
         e.preventDefault();
         const val = inp.value;
         inp.value = '';
-        sendChat(val);
+        sendChat(val, false);
       };
-      form.append(inp, send);
+      form.append(seeBtn, inp, send);
       body.appendChild(form);
       setTimeout(() => { list.scrollTop = list.scrollHeight; }, 20);
     } else if (state.tab === 'settings') {
