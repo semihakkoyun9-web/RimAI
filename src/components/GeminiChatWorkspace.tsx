@@ -18,7 +18,6 @@ import {
   Mic,
   MicOff,
   Monitor,
-  Orbit,
   PanelLeftClose,
   PanelLeftOpen,
   Paperclip,
@@ -33,7 +32,6 @@ import {
   ShieldCheck,
   Sliders,
   Smartphone,
-  Sparkles,
   Square,
   Trash2,
   User,
@@ -1526,11 +1524,11 @@ export function GeminiChatWorkspace({
 
         <div
           className={`flex-1 flex flex-col min-h-0 ${
-            activeThread.messages.length === 0 ? 'justify-center pb-14 md:pb-20' : ''
+            activeThread.messages.length === 0 ? 'md:justify-center md:pb-20' : ''
           }`}
         >
           {activeThread.messages.length === 0 ? (
-            <div className="px-4 pb-7 flex flex-col items-center text-center gap-4 animate-msg-enter">
+            <div className="flex-1 md:flex-none px-4 pb-6 md:pb-7 flex flex-col items-center justify-center text-center gap-4 animate-msg-enter">
               <div className="relative">
                 <div className="absolute -inset-4 rounded-full bg-sky-500/30 blur-2xl" />
                 <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(56,189,248,0.65)]" />
@@ -1705,7 +1703,7 @@ export function GeminiChatWorkspace({
           )}
 
           {/* Smart Multi-line Input + Orbiting Beam + Floating Sparkles + Rim Model Picker */}
-          <div className="shrink-0 px-4 pb-5 pt-1">
+          <div className="shrink-0 px-2.5 sm:px-4 pb-4 md:pb-5 pt-1">
             <div className="mx-auto w-full max-w-3xl flex flex-col gap-2">
               {activeThread.messages.length === 0 && errorMsg && (
                 <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs text-rose-100">
@@ -1840,7 +1838,7 @@ export function GeminiChatWorkspace({
                 }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
-                className={`relative flex w-full items-center gap-1.5 sm:gap-2 rounded-3xl border px-3 py-2 shadow-[0_12px_40px_rgba(14,165,233,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all ${
+                className={`relative flex w-full items-center gap-2 rounded-[26px] sm:rounded-3xl border px-3.5 py-2.5 sm:px-3 sm:py-2 min-h-[58px] sm:min-h-0 shadow-[0_12px_40px_rgba(14,165,233,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all ${
                   isDragOver
                     ? 'border-cyan-300 bg-sky-900/75 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
                     : 'border-sky-200/18 bg-[#081224]/94 focus-within:border-cyan-200/65'
@@ -1968,24 +1966,17 @@ export function GeminiChatWorkspace({
                     ? 'Üretmek istediğin görseli tarif et...'
                     : "RimAI'ye sor..."
                 }
-                className="flex-1 resize-none bg-transparent py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
+                className="flex-1 resize-none bg-transparent py-1.5 text-[15px] sm:text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
               />
-              {/* RimAI Model Picker (Rim Spark / Rim Nova / Rim Apex) — Left of Microphone */}
+              {/* RimAI Model Picker (Rim Spark / Rim Nova / Rim Apex) — Clean Text Only */}
               <div ref={modelMenuRef} className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setModelMenuOpen((prev) => !prev)}
                   title={`Aktif model: ${activeRimModel.name}`}
                   aria-expanded={modelMenuOpen}
-                  className="inline-flex h-9 items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/10 px-2.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/20 hover:border-cyan-300/45 transition-all"
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/10 px-3 text-xs font-semibold text-sky-100 hover:bg-sky-400/20 hover:border-cyan-300/45 transition-all"
                 >
-                  {activeRimModel.id === 'fast' ? (
-                    <Zap className="h-3.5 w-3.5 text-amber-300" />
-                  ) : activeRimModel.id === 'deep' ? (
-                    <Orbit className="h-3.5 w-3.5 text-indigo-300" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                  )}
                   <span className="hidden sm:inline">{activeRimModel.name}</span>
                   <span className="sm:hidden">{activeRimModel.shortName}</span>
                   <ChevronDown className={`h-3 w-3 text-sky-200/70 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`} />
@@ -1998,7 +1989,7 @@ export function GeminiChatWorkspace({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.94 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                      className="absolute bottom-12 right-0 z-50 w-60 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.7)] backdrop-blur-xl flex flex-col gap-1"
+                      className="absolute bottom-12 right-0 z-50 w-56 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.7)] backdrop-blur-xl flex flex-col gap-1"
                     >
                       <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-sky-200/50">
                         RimAI Model Seçimi
@@ -2013,21 +2004,12 @@ export function GeminiChatWorkspace({
                               updateCustomization({ powerMode: m.id });
                               setModelMenuOpen(false);
                             }}
-                            className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all ${
+                            className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all ${
                               selected
                                 ? 'bg-sky-400/22 border border-cyan-300/40 text-white'
                                 : 'border border-transparent text-white/85 hover:bg-white/[0.07]'
                             }`}
                           >
-                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06]">
-                              {m.id === 'fast' ? (
-                                <Zap className={`h-3.5 w-3.5 ${m.accent}`} />
-                              ) : m.id === 'deep' ? (
-                                <Orbit className={`h-3.5 w-3.5 ${m.accent}`} />
-                              ) : (
-                                <Sparkles className={`h-3.5 w-3.5 ${m.accent}`} />
-                              )}
-                            </div>
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-bold leading-tight">{m.name}</div>
                               <div className="text-[10px] text-sky-200/60 truncate">{m.tagline}</div>
@@ -2041,19 +2023,21 @@ export function GeminiChatWorkspace({
                 </AnimatePresence>
               </div>
 
-              <button
-                type="button"
-                onClick={handleToggleVoiceInput}
-                title={isListening ? 'Dinlemeyi durdur' : 'Sesle yaz (Türkçe)'}
-                aria-label="Sesle yaz"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
-                  isListening
-                    ? 'border-rose-300/60 bg-rose-500/30 text-rose-100 animate-pulse'
-                    : 'border-white/12 bg-white/[0.06] text-sky-200/80 hover:bg-white/15 hover:text-white'
-                }`}
-              >
-                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
+              {customization.micButtonEnabled && (
+                <button
+                  type="button"
+                  onClick={handleToggleVoiceInput}
+                  title={isListening ? 'Dinlemeyi durdur' : 'Sesle yaz (Türkçe)'}
+                  aria-label="Sesle yaz"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
+                    isListening
+                      ? 'border-rose-300/60 bg-rose-500/30 text-rose-100 animate-pulse'
+                      : 'border-white/12 bg-white/[0.06] text-sky-200/80 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+              )}
               {isSending ? (
                 <button
                   type="button"
@@ -2419,6 +2403,33 @@ export function GeminiChatWorkspace({
                     {v.label}
                   </button>
                 ))}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Mic className="h-4 w-4 text-cyan-300" />
+                  <div>
+                    <div className="text-xs font-bold text-white">Sohbet Mikrofon Butonu</div>
+                    <div className="text-[10px] text-sky-200/60">
+                      Sohbet çubuğunda sesle yazma mikrofonunu göster.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateCustomization({ micButtonEnabled: !customization.micButtonEnabled })
+                  }
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold border ${
+                    customization.micButtonEnabled
+                      ? 'border-emerald-300/45 bg-emerald-400/20 text-emerald-200'
+                      : 'border-white/15 bg-white/[0.06] text-white/60'
+                  }`}
+                >
+                  {customization.micButtonEnabled ? 'Açık' : 'Kapalı'}
+                </button>
               </div>
             </section>
 

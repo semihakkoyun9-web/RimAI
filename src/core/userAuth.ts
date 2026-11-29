@@ -21,6 +21,7 @@ export interface RimAICustomization {
   tone: RimAITone;
   verbosity: RimAIVerbosity;
   memoryEnabled: boolean;
+  micButtonEnabled: boolean;
   customInstruction: string;
 }
 
@@ -29,6 +30,7 @@ export const DEFAULT_RIMAI_CUSTOMIZATION: RimAICustomization = {
   tone: 'natural',
   verbosity: 'medium',
   memoryEnabled: true,
+  micButtonEnabled: false,
   customInstruction: '',
 };
 
@@ -203,6 +205,7 @@ export function loadRimAICustomization(userEmail?: string | null): RimAICustomiz
           ? parsed.verbosity
           : 'medium',
       memoryEnabled: typeof parsed.memoryEnabled === 'boolean' ? parsed.memoryEnabled : true,
+      micButtonEnabled: typeof parsed.micButtonEnabled === 'boolean' ? parsed.micButtonEnabled : false,
       customInstruction:
         typeof parsed.customInstruction === 'string' ? parsed.customInstruction.slice(0, 600) : '',
     };
