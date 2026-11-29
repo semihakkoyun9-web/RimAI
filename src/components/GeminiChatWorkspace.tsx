@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bot,
   LogOut,
   Maximize2,
   Menu,
@@ -11,11 +10,11 @@ import {
   Send,
   Settings,
   ShieldCheck,
-  Sparkles,
   Trash2,
   User,
   X,
 } from 'lucide-react';
+import { RimAILogo } from './RimAILogo';
 import {
   isAuthorizedAdminEmail,
   type DisplayMode,
@@ -307,21 +306,19 @@ export function GeminiChatWorkspace({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#080c16]/95 border-r border-white/[0.08] text-white">
-      {/* Top: Brand + New Chat */}
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#081226]/95 via-[#070f20]/95 to-[#050b18]/98 border-r border-sky-400/18 text-white">
+      {/* Top: Custom RimAI Logo + Brand */}
       <div className="flex items-center justify-between px-4 pt-4 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-sky-400/20 border border-sky-300/35">
-            <Sparkles className="h-4 w-4 text-sky-300" />
-          </div>
-          <span className="text-[16px] font-bold tracking-[-0.02em]">
-            Rim<span className="text-sky-300">AI</span>
+        <div className="flex items-center gap-2.5">
+          <RimAILogo className="h-8 w-8 drop-shadow-[0_0_12px_rgba(56,189,248,0.45)]" />
+          <span className="text-[17px] font-extrabold tracking-[-0.02em]">
+            Rim<span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-400 bg-clip-text text-transparent">AI</span>
           </span>
         </div>
         <button
           type="button"
           onClick={() => setMobileSidebarOpen(false)}
-          className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-white/75"
+          className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-sky-300/25 bg-sky-400/10 text-sky-100"
           aria-label="Menüyü kapat"
         >
           <X className="h-4 w-4" />
@@ -332,9 +329,9 @@ export function GeminiChatWorkspace({
         <button
           type="button"
           onClick={handleNewChat}
-          className="flex w-full items-center gap-2.5 rounded-2xl border border-white/12 bg-white/[0.06] px-3.5 py-2.5 text-xs font-semibold text-white transition-all hover:bg-white/[0.12] active:scale-[0.98]"
+          className="flex w-full items-center gap-2.5 rounded-2xl border border-sky-400/35 bg-gradient-to-r from-sky-500/25 to-blue-600/25 px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(14,165,233,0.18)] transition-all hover:from-sky-500/35 hover:to-blue-600/35 active:scale-[0.98]"
         >
-          <Plus className="h-4 w-4 text-sky-300" />
+          <Plus className="h-4 w-4 text-cyan-300" />
           <span>Yeni Sohbet</span>
         </button>
       </div>
@@ -428,11 +425,11 @@ export function GeminiChatWorkspace({
   );
 
   return (
-    <div className="relative flex h-dvh w-screen overflow-hidden bg-[#050811] text-white">
-      {/* Subtle Ambient Glow */}
+    <div className="relative flex h-dvh w-screen overflow-hidden bg-[#040915] text-white">
+      {/* Vibrant Electric Blue / Cyan / Cobalt Ambient Aurora */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.10),transparent_55%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(14,165,233,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(37,99,235,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(6,182,212,0.12),transparent_50%)]"
       />
 
       {/* Desktop Always-Open Left Sidebar */}
@@ -482,25 +479,29 @@ export function GeminiChatWorkspace({
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
             {activeThread.messages.length === 0 ? (
               <div className="mt-12 md:mt-20 flex flex-col items-center text-center gap-6">
-                <div className="flex h-14 w-14 items-center justify-center rounded-3xl border border-sky-300/30 bg-sky-400/15 shadow-[0_0_40px_rgba(56,189,248,0.2)]">
-                  <Sparkles className="h-7 w-7 text-sky-300" />
+                <div className="relative">
+                  <div className="absolute -inset-3 rounded-full bg-sky-500/25 blur-2xl" />
+                  <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_24px_rgba(56,189,248,0.55)]" />
                 </div>
                 <div>
-                  <h1 className="text-2xl md:text-3xl font-bold tracking-[-0.03em] text-white">
-                    Merhaba, ben Rim<span className="text-sky-300">AI</span>
+                  <h1 className="text-2xl md:text-4xl font-extrabold tracking-[-0.03em] text-white">
+                    Merhaba, ben{' '}
+                    <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
+                      RimAI
+                    </span>
                   </h1>
-                  <p className="mt-2 text-sm text-white/55">
+                  <p className="mt-2 text-sm text-sky-100/70">
                     Bugün sana nasıl yardımcı olabilirim?
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-2xl mt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-2xl mt-2">
                   {QUICK_PROMPTS.map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => handleSend(q)}
-                      className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left text-xs text-white/80 transition-all hover:bg-white/[0.09] hover:border-white/20 hover:text-white"
+                      className="rounded-2xl border border-sky-400/22 bg-sky-950/35 px-4 py-3.5 text-left text-xs font-medium text-sky-50/90 shadow-[0_6px_20px_rgba(2,132,199,0.10)] transition-all hover:bg-sky-500/20 hover:border-sky-300/45 hover:text-white active:scale-[0.99]"
                     >
                       {q}
                     </button>
@@ -514,19 +515,17 @@ export function GeminiChatWorkspace({
                   className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   {msg.role === 'assistant' && (
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sky-300/30 bg-sky-400/15 mt-0.5">
-                      <Bot className="h-4 w-4 text-sky-300" />
-                    </div>
+                    <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.4)]" />
                   )}
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                       msg.role === 'user'
-                        ? 'bg-sky-500/25 border border-sky-300/30 text-white'
-                        : 'bg-white/[0.04] border border-white/[0.08] text-white/92'
+                        ? 'bg-gradient-to-br from-sky-500/45 to-blue-600/45 border border-sky-300/45 text-white shadow-[0_6px_24px_rgba(14,165,233,0.22)]'
+                        : 'bg-sky-950/40 border border-sky-300/20 text-white/95'
                     }`}
                   >
                     <div>{msg.content}</div>
-                    <div className="mt-1.5 text-[10px] text-white/40 text-right">
+                    <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
                       {msg.timestamp}
                     </div>
                   </div>
@@ -536,10 +535,8 @@ export function GeminiChatWorkspace({
 
             {isSending && (
               <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sky-300/30 bg-sky-400/15">
-                  <Bot className="h-4 w-4 text-sky-300 animate-pulse" />
-                </div>
-                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-xs text-white/60">
+                <RimAILogo className="h-8 w-8 shrink-0 animate-pulse" />
+                <div className="rounded-2xl border border-sky-300/25 bg-sky-950/40 px-4 py-3 text-xs text-sky-200/80">
                   RimAI yanıtlıyor...
                 </div>
               </div>
@@ -561,20 +558,20 @@ export function GeminiChatWorkspace({
               e.preventDefault();
               handleSend();
             }}
-            className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-3xl border border-white/15 bg-[#0c1220]/90 px-4 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.45)] focus-within:border-sky-300/45"
+            className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-3xl border border-sky-400/30 bg-[#081326]/90 px-4 py-2.5 shadow-[0_12px_40px_rgba(14,165,233,0.18)] focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)] transition-all"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="RimAI'ye bir şey sor..."
-              className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
+              className="flex-1 bg-transparent text-sm text-white placeholder:text-sky-200/45 focus:outline-none"
             />
             <button
               type="submit"
               disabled={!input.trim() || isSending}
               aria-label="Gönder"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-400/25 border border-sky-300/40 text-white transition-all hover:bg-sky-400/40 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Send className="h-4 w-4" />
             </button>
