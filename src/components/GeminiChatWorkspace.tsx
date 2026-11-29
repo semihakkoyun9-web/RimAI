@@ -4,11 +4,15 @@ import {
   Check,
   Copy,
   Download,
+  FileArchive,
+  FileText,
+  ImagePlus,
   LogOut,
   Menu,
   MessageSquare,
   Mic,
   MicOff,
+  Paperclip,
   Pencil,
   Pin,
   Plus,
@@ -54,6 +58,11 @@ import {
   type RimAIUser,
   type RimAIVerbosity,
 } from '../core/userAuth';
+import {
+  buildGeneratedImageUrl,
+  parseChatAttachment,
+  type ParsedAttachment,
+} from '../core/fileAttachmentParser';
 import { ChatMessageRenderer } from './ChatMessageRenderer';
 import { RimAILogo } from './RimAILogo';
 
@@ -214,6 +223,10 @@ export function GeminiChatWorkspace({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
+  const [attachment, setAttachment] = useState<ParsedAttachment | null>(null);
+  const [isParsingFile, setIsParsingFile] = useState(false);
+  const [imageGenMode, setImageGenMode] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
@@ -441,10 +454,28 @@ export function GeminiChatWorkspace({
     rec.start();
   };
 
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg(null);
+    setIsParsingFile(true);
+    try {
+      const parsed = await parseChatAttachment(file);
+      setAttachment(parsed);
+      setImageGenMode(false);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Dosya okunamadı.');
+    } finally {
+      setIsParsingFile(false);
+    }
+  };
+
   const runModelRequest = async (
     targetThreadId: string,
     historyBefore: ChatMessage[],
-    userPrompt: string
+    userPrompt: string,
+    imageDataUrl?: string
   ) => {
     let updatedMemories = memories;
     if (customization.memoryEnabled) {
@@ -468,7 +499,8 @@ export function GeminiChatWorkspace({
         effectiveConfig,
         historyBefore,
         userPrompt,
-        customization.memoryEnabled ? updatedMemories : []
+        customization.memoryEnabled ? updatedMemories : [],
+        imageDataUrl
       );
       const { cleanText, actions } = parseAIActions(rawReply);
 
@@ -505,18 +537,29 @@ export function GeminiChatWorkspace({
   };
 
   const handleSend = async (customText?: string) => {
-    const text = (customText ?? input).trim();
-    if (!text || isSending) return;
+    const rawText = (customText ?? input).trim();
+    const currentAttachment = customText ? null : attachment;
+    if ((!rawText && !currentAttachment) || isSending) return;
+
+    const displayPrompt =
+      rawText ||
+      (currentAttachment?.type === 'image'
+        ? 'Bu görseli detaylı incele ve açıkla.'
+        : `Bu ${currentAttachment?.name} dosyasını incele ve özetle.`);
 
     setInput('');
+    setAttachment(null);
     setErrorMsg(null);
 
     const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
-      content: text,
+      content: displayPrompt,
       timestamp: now,
+      attachmentName: currentAttachment?.name,
+      attachmentType: currentAttachment?.type,
+      attachmentPreviewUrl: currentAttachment?.imageDataUrl,
     };
 
     const targetId = activeThread.id;
@@ -527,7 +570,7 @@ export function GeminiChatWorkspace({
         if (t.id !== targetId) return t;
         const title =
           t.messages.length === 0
-            ? text.slice(0, 38) + (text.length > 38 ? '…' : '')
+            ? displayPrompt.slice(0, 38) + (displayPrompt.length > 38 ? '…' : '')
             : t.title;
         return {
           ...t,
@@ -538,7 +581,7 @@ export function GeminiChatWorkspace({
       })
     );
 
-    const guard = checkInputGuardrail(text);
+    const guard = checkInputGuardrail(displayPrompt);
     if (!guard.allowed && guard.safeReply) {
       const blockedMsg: ChatMessage = {
         id: `g-${Date.now()}`,
@@ -557,7 +600,60 @@ export function GeminiChatWorkspace({
       return;
     }
 
-    await runModelRequest(targetId, historySnapshot, text);
+    // Image Generation Mode (either 🎨 toggle active OR explicit "görsel üret / resim çiz" prefix)
+    const explicitImgMatch = displayPrompt.match(/^(?:görsel\s+üret|resim\s+çiz|görsel\s+oluştur|resim\s+üret)\s*[:,-]?\s*(.+)$/i);
+    if (imageGenMode || explicitImgMatch) {
+      const imageDescription = explicitImgMatch ? explicitImgMatch[1].trim() : displayPrompt;
+      setImageGenMode(false);
+      setIsSending(true);
+      try {
+        // Ask RimAI to turn Turkish prompt into a crisp English visual prompt for sharper results
+        let englishPrompt = imageDescription;
+        try {
+          const translated = await sendToCustomAI(
+            {
+              ...config,
+              systemPrompt:
+                'Translate and expand the user visual idea into one concise, high-detail English image generation prompt. Return ONLY the English prompt, nothing else.',
+            },
+            [],
+            imageDescription,
+            []
+          );
+          if (translated && translated.length > 4) {
+            englishPrompt = translated.replace(/["`]/g, '').trim();
+          }
+        } catch {
+          // fallback to raw prompt
+        }
+
+        const generatedUrl = buildGeneratedImageUrl(englishPrompt);
+        const imgMsg: ChatMessage = {
+          id: `img-${Date.now()}`,
+          role: 'assistant',
+          content: `**Görsel oluşturuldu:** ${imageDescription}`,
+          timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+          generatedImageUrl: generatedUrl,
+        };
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === targetId
+              ? { ...t, updatedAt: Date.now(), messages: [...t.messages, imgMsg] }
+              : t
+          )
+        );
+      } finally {
+        setIsSending(false);
+      }
+      return;
+    }
+
+    // Build prompt with extracted PDF/ZIP/Text context if attached
+    const modelPrompt = currentAttachment?.extractedText
+      ? `${displayPrompt}\n\n[Eklenen Dosya: ${currentAttachment.name} (${currentAttachment.summaryInfo})]\n${currentAttachment.extractedText}`
+      : displayPrompt;
+
+    await runModelRequest(targetId, historySnapshot, modelPrompt, currentAttachment?.imageDataUrl);
   };
 
   const handleRegenerate = async (assistantMsgId: string) => {
@@ -919,10 +1015,46 @@ export function GeminiChatWorkspace({
                           : 'bg-sky-950/45 border border-sky-300/22 text-white/95'
                       }`}
                     >
+                      {msg.attachmentPreviewUrl && (
+                        <img
+                          src={msg.attachmentPreviewUrl}
+                          alt={msg.attachmentName || 'Eklenen görsel'}
+                          className="mb-2 max-h-56 rounded-xl border border-white/15 object-contain"
+                        />
+                      )}
+                      {msg.attachmentName && !msg.attachmentPreviewUrl && (
+                        <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-sky-100">
+                          {msg.attachmentType === 'zip' ? (
+                            <FileArchive className="h-3.5 w-3.5 text-amber-300" />
+                          ) : (
+                            <FileText className="h-3.5 w-3.5 text-cyan-300" />
+                          )}
+                          <span>{msg.attachmentName}</span>
+                        </div>
+                      )}
                       {msg.role === 'assistant' ? (
                         <ChatMessageRenderer content={msg.content} />
                       ) : (
                         <div>{msg.content}</div>
+                      )}
+                      {msg.generatedImageUrl && (
+                        <div className="mt-3 flex flex-col gap-2">
+                          <img
+                            src={msg.generatedImageUrl}
+                            alt="RimAI tarafından üretilen görsel"
+                            className="w-full max-w-md rounded-2xl border border-sky-300/30 bg-black/30 object-cover shadow-lg"
+                          />
+                          <a
+                            href={msg.generatedImageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download="rimai-gorsel.png"
+                            className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-sky-300/35 bg-sky-400/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-400/30"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Görseli Aç / İndir
+                          </a>
+                        </div>
                       )}
                       <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
                         {msg.timestamp}
@@ -999,51 +1131,141 @@ export function GeminiChatWorkspace({
           </div>
         </div>
 
-        {/* Smart Multi-line Input + Voice Mic */}
+        {/* Smart Multi-line Input + Attachments (Image/PDF/ZIP) + Image Gen + Voice Mic */}
         <div className="shrink-0 px-4 pb-5 pt-2">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-3xl border border-sky-400/30 bg-[#081326]/90 px-4 py-2.5 shadow-[0_12px_40px_rgba(14,165,233,0.18)] focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)] transition-all"
-          >
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
+          <div className="mx-auto w-full max-w-3xl flex flex-col gap-2">
+            {/* Active Attachment Preview Chip or Image Gen Banner */}
+            {(attachment || isParsingFile || imageGenMode) && (
+              <div className="flex flex-wrap items-center gap-2 px-1">
+                {isParsingFile && (
+                  <div className="inline-flex items-center gap-2 rounded-2xl border border-sky-300/30 bg-sky-950/60 px-3 py-1.5 text-xs text-sky-100">
+                    Dosya okunuyor...
+                  </div>
+                )}
+                {attachment && (
+                  <div className="inline-flex items-center gap-2 rounded-2xl border border-sky-300/35 bg-sky-950/75 px-3 py-1.5 text-xs text-white">
+                    {attachment.imageDataUrl ? (
+                      <img
+                        src={attachment.imageDataUrl}
+                        alt={attachment.name}
+                        className="h-7 w-7 rounded-lg object-cover border border-white/20"
+                      />
+                    ) : attachment.type === 'zip' ? (
+                      <FileArchive className="h-4 w-4 text-amber-300" />
+                    ) : (
+                      <FileText className="h-4 w-4 text-cyan-300" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="max-w-[200px] truncate font-semibold">{attachment.name}</div>
+                      <div className="text-[10px] text-sky-200/65">{attachment.summaryInfo}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAttachment(null)}
+                      className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-white/75 hover:bg-white/20"
+                      aria-label="Eki kaldır"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+                {imageGenMode && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300/45 bg-fuchsia-500/20 px-3 py-1 text-[11px] font-semibold text-fuchsia-100">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>Görsel Üretme Modu Aktif</span>
+                    <button
+                      type="button"
+                      onClick={() => setImageGenMode(false)}
+                      className="ml-1 hover:text-white"
+                      aria-label="Görsel modunu kapat"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
               }}
-              placeholder="RimAI'ye bir şey sor... (Yeni satır: Shift+Enter)"
-              className="flex-1 resize-none bg-transparent py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
-            />
-            <button
-              type="button"
-              onClick={handleToggleVoiceInput}
-              title={isListening ? 'Dinlemeyi durdur' : 'Sesle yaz (Türkçe)'}
-              aria-label="Sesle yaz"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
-                isListening
-                  ? 'border-rose-300/60 bg-rose-500/30 text-rose-100 animate-pulse'
-                  : 'border-white/12 bg-white/[0.06] text-sky-200/80 hover:bg-white/15 hover:text-white'
-              }`}
+              className="flex w-full items-end gap-1.5 rounded-3xl border border-sky-400/30 bg-[#081326]/90 px-3 py-2.5 shadow-[0_12px_40px_rgba(14,165,233,0.18)] focus-within:border-cyan-300/65 focus-within:shadow-[0_12px_44px_rgba(14,165,233,0.32)] transition-all"
             >
-              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </button>
-            <button
-              type="submit"
-              disabled={!input.trim() || isSending}
-              aria-label="Gönder"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,.pdf,.zip,.txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.csv,.xml,.yaml,.yml,.sql,.java"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Görsel, PDF, ZIP veya kod dosyası ekle"
+                aria-label="Dosya ekle"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white transition-all"
+              >
+                <Paperclip className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setImageGenMode((prev) => !prev);
+                  setAttachment(null);
+                }}
+                title="Yapay zeka ile görsel üret"
+                aria-label="Görsel üret"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
+                  imageGenMode
+                    ? 'border-fuchsia-300/60 bg-fuchsia-500/30 text-fuchsia-100'
+                    : 'border-white/12 bg-white/[0.06] text-sky-200/85 hover:bg-white/15 hover:text-white'
+                }`}
+              >
+                <ImagePlus className="h-4 w-4" />
+              </button>
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                placeholder={
+                  imageGenMode
+                    ? 'Üretmek istediğin görseli tarif et... (Örn: Neon ışıklı İstanbul gecesi)'
+                    : "RimAI'ye sor, dosya/görsel ekle veya 'görsel üret:' yaz..."
+                }
+                className="flex-1 resize-none bg-transparent px-1.5 py-1.5 text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
+              />
+              <button
+                type="button"
+                onClick={handleToggleVoiceInput}
+                title={isListening ? 'Dinlemeyi durdur' : 'Sesle yaz (Türkçe)'}
+                aria-label="Sesle yaz"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
+                  isListening
+                    ? 'border-rose-300/60 bg-rose-500/30 text-rose-100 animate-pulse'
+                    : 'border-white/12 bg-white/[0.06] text-sky-200/80 hover:bg-white/15 hover:text-white'
+                }`}
+              >
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+              <button
+                type="submit"
+                disabled={(!input.trim() && !attachment) || isSending || isParsingFile}
+                aria-label="Gönder"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
         </div>
       </div>
 

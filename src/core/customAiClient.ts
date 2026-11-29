@@ -17,6 +17,10 @@ export interface ChatMessage {
   timestamp: string;
   actionsExecuted?: string[];
   guardBlocked?: boolean;
+  attachmentName?: string;
+  attachmentType?: 'image' | 'pdf' | 'zip' | 'text';
+  attachmentPreviewUrl?: string;
+  generatedImageUrl?: string;
 }
 
 export interface ParsedAIAction {
@@ -277,7 +281,8 @@ export async function sendToCustomAI(
   config: CustomAIConfig,
   history: ChatMessage[],
   userMessage: string,
-  memories: string[] = []
+  memories: string[] = [],
+  imageDataUrl?: string
 ): Promise<string> {
   const baseUrl = normalizeEndpointUrl(config.endpointUrl);
   if (!baseUrl) {
@@ -323,6 +328,7 @@ export async function sendToCustomAI(
       : {
           prompt: userMessage,
           system_prompt: fullSystemPrompt,
+          image_data_url: imageDataUrl || undefined,
           history: history
             .filter((m) => !m.guardBlocked)
             .map((m) => ({ role: m.role, content: m.content })),
