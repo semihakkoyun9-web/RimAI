@@ -18,10 +18,20 @@ export default function App() {
   const [prefs, setPrefs] = useState<EdgePreferences>(() => loadEdgePreferences());
   const [adminEmail, setAdminEmail] = useState<string | null>(() => loadAdminEmailSession());
   const isAppleMobile = isAppleMobileDevice();
+  const isNativeOverlay =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('overlay') === '1';
 
   useEffect(() => {
     saveEdgePreferences(prefs);
   }, [prefs]);
+
+  useEffect(() => {
+    if (isNativeOverlay) {
+      document.documentElement.style.background = 'transparent';
+      document.body.style.background = 'transparent';
+    }
+  }, [isNativeOverlay]);
 
   const handleSideChange = (side: EdgeSide) => {
     setPrefs((prev) => (prev.side === side ? prev : { ...prev, side }));
@@ -48,20 +58,31 @@ export default function App() {
     setAdminEmail(email);
   };
 
+  const effectiveDisplayMode = isNativeOverlay
+    ? 'drawer'
+    : resolveEffectiveDisplayMode(prefs.displayMode, isAppleMobile);
+
   return (
-    <main className="relative h-dvh w-screen overflow-hidden">
-      <DemoBackdrop
-        side={prefs.side}
-        activeAppId={prefs.activeAppId}
-        onSelectApp={handleAppContextChange}
-        onChangeSide={handleSideChange}
-      />
+    <main
+      className={`relative h-dvh w-screen overflow-hidden ${
+        isNativeOverlay ? 'bg-transparent' : ''
+      }`}
+    >
+      {!isNativeOverlay && effectiveDisplayMode !== 'fullscreen' && (
+        <DemoBackdrop
+          side={prefs.side}
+          activeAppId={prefs.activeAppId}
+          onSelectApp={handleAppContextChange}
+          onChangeSide={handleSideChange}
+        />
+      )}
       <EdgeGlassDrawer
         side={prefs.side}
         handleTopPercent={prefs.handleTopPercent}
         activeAppId={prefs.activeAppId}
-        displayMode={resolveEffectiveDisplayMode(prefs.displayMode, isAppleMobile)}
+        displayMode={effectiveDisplayMode}
         isAppleMobile={isAppleMobile}
+        isNativeOverlay={isNativeOverlay}
         adminEmail={adminEmail}
         onChangeSide={handleSideChange}
         onChangeHandleTopPercent={handleTopPercentChange}

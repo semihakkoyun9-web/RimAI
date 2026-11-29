@@ -167,13 +167,28 @@ export interface EdgePreferences {
 const EDGE_PREFS_STORAGE_KEY = 'rim_ai_edge_prefs_v1';
 const ADMIN_SESSION_KEY = 'rim_ai_admin_session_v1';
 
+function isStandaloneOrNativeMobile(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  const isCapacitorOrOverlay =
+    host === 'localhost' ||
+    host === 'appassets.androidplatform.net' ||
+    Boolean((window as unknown as { RimAIHost?: unknown }).RimAIHost);
+  const isStandalonePwa =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  const isMobileViewport = window.innerWidth <= 768;
+  return (isCapacitorOrOverlay || isStandalonePwa) && isMobileViewport;
+}
+
 function createDefaultEdgePrefs(): EdgePreferences {
   const apple = isAppleMobileDevice();
+  const preferFullscreen = apple || isStandaloneOrNativeMobile();
   return {
     side: 'right',
     handleTopPercent: 50,
     activeAppId: 'general',
-    displayMode: apple ? 'fullscreen' : 'drawer',
+    displayMode: preferFullscreen ? 'fullscreen' : 'drawer',
   };
 }
 

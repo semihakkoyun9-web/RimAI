@@ -1,5 +1,6 @@
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
+const SELF_HOSTED_URL = process.env.RIMAI_SELF_HOSTED_URL?.trim() || '';
 
 const PREFERRED_MODELS = [
   ...(process.env.GROQ_MODEL ? [process.env.GROQ_MODEL.trim()] : []),
@@ -109,19 +110,13 @@ export default async function handler(req: IncomingRequest, res: OutgoingRespons
     return res.status(200).json({
       status: 'ok',
       service: 'RimAI API',
-      configured: Boolean(process.env.GROQ_API_KEY),
+      backend: SELF_HOSTED_URL ? 'self-hosted-hf-space' : 'groq',
+      configured: Boolean(SELF_HOSTED_URL || process.env.GROQ_API_KEY),
     });
   }
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  const apiKey = process.env.GROQ_API_KEY?.trim();
-  if (!apiKey) {
-    return res.status(503).json({
-      error: 'GROQ_API_KEY henüz Vercel ortam değişkenlerine eklenmemiş.',
-    });
   }
 
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
@@ -139,6 +134,49 @@ export default async function handler(req: IncomingRequest, res: OutgoingRespons
 
   const clientSystem =
     typeof req.body?.system_prompt === 'string' ? req.body.system_prompt.slice(0, 1200) : '';
+
+  // 1. Primary: User's own trained Nexura-Studio/rimai-pro-7b on Hugging Face Space (100% independent)
+  if (SELF_HOSTED_URL) {
+    try {
+      const targetUrl = SELF_HOSTED_URL.endsWith('/chat')
+        ? SELF_HOSTED_URL
+        : `${SELF_HOSTED_URL.replace(/\/+$/, '')}/chat`;
+      const hfRes = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt,
+          system_prompt: clientSystem,
+          history: safeHistory,
+        }),
+      });
+      if (!hfRes.ok) {
+        const errText = await hfRes.text().catch(() => '');
+        return res.status(hfRes.status).json({
+          error: `RimAI kendi sunucusu yanıt vermedi (${hfRes.status}): ${errText.slice(0, 180)}`,
+        });
+      }
+      const hfData = (await hfRes.json()) as { reply?: string; model?: string };
+      const reply = stripThinkingTags(hfData.reply ?? '');
+      if (!reply) {
+        return res.status(502).json({ error: 'Kendi modelin boş yanıt döndürdü.' });
+      }
+      return res.status(200).json({
+        reply,
+        model: hfData.model || 'RimAI-Pro-7B-SelfHosted',
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Kendi sunucuna bağlanılamadı';
+      return res.status(502).json({ error: msg });
+    }
+  }
+
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    return res.status(503).json({
+      error: 'RIMAI_SELF_HOSTED_URL veya GROQ_API_KEY henüz Vercel ortam değişkenlerine eklenmemiş.',
+    });
+  }
 
   const messages = [
     {

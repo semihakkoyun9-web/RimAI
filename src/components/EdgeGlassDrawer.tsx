@@ -76,12 +76,36 @@ import { VoiceMemoTool } from './tools/VoiceMemoTool';
 
 type DrawerMainTab = 'tools' | 'ai';
 
+interface RimAIHostBridge {
+  isOverlaySupported: () => boolean;
+  hasOverlayPermission: () => boolean;
+  requestOverlayPermission: () => void;
+  startOverlay: (side: string) => boolean;
+  stopOverlay: () => void;
+  isOverlayRunning: () => boolean;
+}
+
+interface RimAIOverlayBridge {
+  hidePanel: () => void;
+}
+
+function getRimAIHost(): RimAIHostBridge | null {
+  if (typeof window === 'undefined') return null;
+  return (window as unknown as { RimAIHost?: RimAIHostBridge }).RimAIHost ?? null;
+}
+
+function getRimAIOverlay(): RimAIOverlayBridge | null {
+  if (typeof window === 'undefined') return null;
+  return (window as unknown as { RimAIOverlay?: RimAIOverlayBridge }).RimAIOverlay ?? null;
+}
+
 interface EdgeGlassDrawerProps {
   side: EdgeSide;
   handleTopPercent: number;
   activeAppId: AppContextId;
   displayMode: DisplayMode;
   isAppleMobile: boolean;
+  isNativeOverlay?: boolean;
   adminEmail: string | null;
   onChangeSide: (side: EdgeSide) => void;
   onChangeHandleTopPercent: (percent: number) => void;
@@ -147,6 +171,7 @@ export function EdgeGlassDrawer({
   activeAppId,
   displayMode,
   isAppleMobile,
+  isNativeOverlay = false,
   adminEmail,
   onChangeSide,
   onChangeHandleTopPercent,
@@ -166,7 +191,15 @@ export function EdgeGlassDrawer({
   const panelWidth = useMemo(() => computePanelWidth(viewportWidth), [viewportWidth]);
   const closedX = useMemo(() => getClosedTranslateX(panelWidth, side), [panelWidth, side]);
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(() => isNativeOverlay);
+  const [overlayRunning, setOverlayRunning] = useState(() => {
+    try {
+      return Boolean(getRimAIHost()?.isOverlayRunning());
+    } catch {
+      return false;
+    }
+  });
+  const [overlayNotice, setOverlayNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isRepositioningHandle, setIsRepositioningHandle] = useState(false);
   const [dragTranslateX, setDragTranslateX] = useState<number | null>(null);
@@ -387,7 +420,30 @@ export function EdgeGlassDrawer({
   );
 
   const handleCloseDrawer = () => {
+    if (isNativeOverlay) {
+      getRimAIOverlay()?.hidePanel();
+      return;
+    }
     if (!isFullScreen) setIsOpen(false);
+  };
+
+  const handleToggleNativeOverlay = () => {
+    const host = getRimAIHost();
+    if (!host) return;
+    setOverlayNotice(null);
+    if (overlayRunning) {
+      host.stopOverlay();
+      setOverlayRunning(false);
+      setOverlayNotice('Sistem kenar çubuğu durduruldu.');
+    } else {
+      const started = host.startOverlay(side);
+      if (started) {
+        setOverlayRunning(true);
+        setOverlayNotice('Sistem kenar çubuğu aktif! Artık ana ekranda ve tüm uygulamalarda kullanabilirsin.');
+      } else {
+        setOverlayNotice('Önce açılan ekrandan "Diğer uygulamaların üzerinde göster" iznini aç, sonra tekrar bas.');
+      }
+    }
   };
 
   const handleToggleSearch = () => {
@@ -576,6 +632,38 @@ export function EdgeGlassDrawer({
                   Geri
                 </button>
               </div>
+
+              {/* 0. Native Android System-Wide Edge Overlay (APK only) */}
+              {Boolean(getRimAIHost()) && (
+                <section className="rounded-2xl border border-sky-300/30 bg-sky-400/12 p-3.5 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-semibold text-white">
+                        Android Sistem Kenar Çubuğu
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-white/65">
+                        Ana ekranda ve tüm uygulamaların üzerinde yüzen kenar çubuğunu aç/kapat.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleNativeOverlay}
+                    className={`w-full rounded-xl py-2.5 text-xs font-semibold transition-all active:scale-[0.98] ${
+                      overlayRunning
+                        ? 'border border-rose-300/35 bg-rose-400/20 text-rose-100'
+                        : 'border border-sky-300/45 bg-sky-400/25 text-white'
+                    }`}
+                  >
+                    {overlayRunning
+                      ? 'Sistem Kenar Çubuğunu Durdur'
+                      : 'Sistem Kenar Çubuğunu Başlat'}
+                  </button>
+                  {overlayNotice && (
+                    <p className="text-[11px] text-sky-200">{overlayNotice}</p>
+                  )}
+                </section>
+              )}
 
               {/* 1. Display Mode (Tam Ekran vs Kenar Çubuğu) */}
               <section className="rounded-2xl border border-white/12 bg-white/[0.05] p-3.5 flex flex-col gap-3">
