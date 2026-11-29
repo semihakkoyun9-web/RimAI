@@ -2,9 +2,9 @@ import JSZip from 'jszip';
 
 export interface ParsedAttachment {
   name: string;
-  type: 'image' | 'pdf' | 'zip' | 'text';
+  type: 'image' | 'video' | 'pdf' | 'zip' | 'text';
   sizeLabel: string;
-  /** Compressed base64 data URL for Vision models (images only) */
+  /** Compressed base64 data URL for Vision models (images & video keyframe grids) */
   imageDataUrl?: string;
   /** Extracted text content for PDF, ZIP, or text/code files */
   extractedText?: string;
@@ -138,6 +138,61 @@ async function extractZipContents(file: File): Promise<{ text: string; fileCount
   };
 }
 
+async function extractVideoStoryboard(file: File): Promise<{ dataUrl: string; durationSec: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.src = url;
+
+    const cleanup = () => URL.revokeObjectURL(url);
+
+    video.onerror = () => {
+      cleanup();
+      reject(new Error('Video dosyası okunamadı.'));
+    };
+
+    video.onloadedmetadata = async () => {
+      try {
+        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 2;
+        const times = [0.1, 0.35, 0.65, 0.9].map((r) => Math.min(duration - 0.05, Math.max(0.05, duration * r)));
+        const cellW = 512;
+        const cellH = 288;
+        const canvas = document.createElement('canvas');
+        canvas.width = cellW * 2;
+        canvas.height = cellH * 2;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas başlatılamadı.');
+        ctx.fillStyle = '#040915';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < times.length; i += 1) {
+          await new Promise<void>((resSeek) => {
+            const onSeeked = () => {
+              video.removeEventListener('seeked', onSeeked);
+              resSeek();
+            };
+            video.addEventListener('seeked', onSeeked);
+            video.currentTime = times[i];
+          });
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          ctx.drawImage(video, col * cellW, row * cellH, cellW, cellH);
+        }
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        cleanup();
+        resolve({ dataUrl, durationSec: Math.round(duration) });
+      } catch (err) {
+        cleanup();
+        reject(err);
+      }
+    };
+  });
+}
+
 export async function parseChatAttachment(file: File): Promise<ParsedAttachment> {
   const ext = getExtension(file.name);
   const sizeLabel = formatFileSize(file.size);
@@ -150,6 +205,17 @@ export async function parseChatAttachment(file: File): Promise<ParsedAttachment>
       sizeLabel,
       imageDataUrl,
       summaryInfo: `Görsel hazır (${sizeLabel})`,
+    };
+  }
+
+  if (file.type.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v'].includes(ext)) {
+    const { dataUrl, durationSec } = await extractVideoStoryboard(file);
+    return {
+      name: file.name,
+      type: 'video',
+      sizeLabel,
+      imageDataUrl: dataUrl,
+      summaryInfo: `Video (${durationSec}sn • 4 kare analiz, ${sizeLabel})`,
     };
   }
 

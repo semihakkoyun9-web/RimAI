@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brain,
   Check,
+  Cloud,
   Copy,
   Download,
   FileArchive,
   FileText,
+  Globe,
+  Headphones,
   ImagePlus,
   LogOut,
   Menu,
@@ -23,8 +26,10 @@ import {
   Settings,
   ShieldCheck,
   Sliders,
+  Square,
   Trash2,
   User,
+  Video,
   Volume2,
   VolumeX,
   X,
@@ -40,10 +45,21 @@ import {
   saveCustomAIConfig,
   saveMemories,
   sendToCustomAI,
+  streamFromCustomAI,
   type ChatMessage,
   type CustomAIConfig,
 } from '../core/customAiClient';
 import type { EdgeSide } from '../core/drawerGesture';
+import {
+  firebaseGoogleLogin,
+  firebaseLogin,
+  firebaseLogout,
+  firebaseRegister,
+  isFirebaseConfigured,
+  loadCloudUserData,
+  saveCloudUserData,
+  subscribeFirebaseAuth,
+} from '../core/firebaseSync';
 import {
   buildCustomizationPrompt,
   isUserAdmin,
@@ -227,10 +243,15 @@ export function GeminiChatWorkspace({
   const [attachment, setAttachment] = useState<ParsedAttachment | null>(null);
   const [isParsingFile, setIsParsingFile] = useState(false);
   const [imageGenMode, setImageGenMode] = useState(false);
+  const [webSearchMode, setWebSearchMode] = useState(false);
+  const [liveVoiceMode, setLiveVoiceMode] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const liveVoiceRef = useRef(false);
+  const firebaseEnabled = isFirebaseConfigured();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings'>('none');
@@ -264,8 +285,43 @@ export function GeminiChatWorkspace({
   }, [activeThreadId, threads]);
 
   useEffect(() => {
+    liveVoiceRef.current = liveVoiceMode;
+  }, [liveVoiceMode]);
+
+  useEffect(() => {
     saveThreads(threads, user?.email);
-  }, [threads, user?.email]);
+    if (firebaseEnabled && user?.id) {
+      const timer = window.setTimeout(() => {
+        saveCloudUserData(user.id, { threads, customization, memories });
+      }, 900);
+      return () => window.clearTimeout(timer);
+    }
+  }, [threads, customization, memories, user?.id, user?.email, firebaseEnabled]);
+
+  useEffect(() => {
+    if (!firebaseEnabled) return;
+    return subscribeFirebaseAuth(async (fbUser) => {
+      if (!fbUser) return;
+      setUser(fbUser);
+      onAdminSessionChange(isAuthorizedAdminEmail(fbUser.email) ? fbUser.email : null);
+      const cloud = await loadCloudUserData(fbUser.id);
+      if (cloud) {
+        if (Array.isArray(cloud.threads) && cloud.threads.length > 0) {
+          const cloudThreads = cloud.threads as ChatThread[];
+          setThreads(cloudThreads);
+          setActiveThreadId(cloudThreads[0].id);
+        }
+        if (cloud.customization) {
+          setCustomization(cloud.customization);
+          saveRimAICustomization(cloud.customization, fbUser.email);
+        }
+        if (Array.isArray(cloud.memories) && cloud.memories.length > 0) {
+          setMemories(cloud.memories);
+          saveMemories(cloud.memories);
+        }
+      }
+    });
+  }, [firebaseEnabled, onAdminSessionChange]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -316,8 +372,11 @@ export function GeminiChatWorkspace({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const result =
-        authTab === 'register'
+      const result = firebaseEnabled
+        ? authTab === 'register'
+          ? await firebaseRegister(nameDraft, emailDraft, passwordDraft)
+          : await firebaseLogin(emailDraft, passwordDraft)
+        : authTab === 'register'
           ? await registerUser(nameDraft, emailDraft, passwordDraft)
           : await loginUser(emailDraft, passwordDraft);
       if (!result.ok) {
@@ -334,7 +393,26 @@ export function GeminiChatWorkspace({
     }
   };
 
-  const handleLogout = () => {
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const result = await firebaseGoogleLogin();
+      if (!result.ok) {
+        setAuthError(result.error);
+        return;
+      }
+      switchUserContext(result.user);
+      setActiveModal('none');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (firebaseEnabled) {
+      await firebaseLogout();
+    }
     logoutUser();
     switchUserContext(null);
   };
@@ -430,16 +508,17 @@ export function GeminiChatWorkspace({
     window.speechSynthesis.speak(utter);
   };
 
-  const handleToggleVoiceInput = () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
+  const startLiveListening = () => {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setErrorMsg('Tarayıcın sesli yazmayı desteklemiyor.');
+      setErrorMsg('Tarayıcın sesli konuşmayı desteklemiyor.');
+      setLiveVoiceMode(false);
       return;
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
     }
     const rec = new Ctor();
     rec.lang = 'tr-TR';
@@ -447,8 +526,13 @@ export function GeminiChatWorkspace({
     rec.continuous = false;
     rec.onresult = (e) => {
       const spoken = e.results?.[0]?.[0]?.transcript?.trim();
+      setIsListening(false);
       if (spoken) {
-        setInput((prev) => (prev ? `${prev} ${spoken}` : spoken));
+        if (liveVoiceRef.current) {
+          handleSend(spoken);
+        } else {
+          setInput((prev) => (prev ? `${prev} ${spoken}` : spoken));
+        }
       }
     };
     rec.onerror = () => setIsListening(false);
@@ -456,6 +540,35 @@ export function GeminiChatWorkspace({
     recognitionRef.current = rec;
     setIsListening(true);
     rec.start();
+  };
+
+  const handleToggleLiveVoice = () => {
+    if (liveVoiceMode) {
+      setLiveVoiceMode(false);
+      liveVoiceRef.current = false;
+      recognitionRef.current?.stop();
+      window.speechSynthesis?.cancel();
+      setIsListening(false);
+    } else {
+      setLiveVoiceMode(true);
+      liveVoiceRef.current = true;
+      startLiveListening();
+    }
+  };
+
+  const handleToggleVoiceInput = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    startLiveListening();
+  };
+
+  const handleStopStreaming = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsSending(false);
   };
 
   const handleCaptureScreen = async () => {
@@ -575,7 +688,8 @@ export function GeminiChatWorkspace({
     targetThreadId: string,
     historyBefore: ChatMessage[],
     userPrompt: string,
-    imageDataUrl?: string
+    imageDataUrl?: string,
+    forceWebSearch = false
   ) => {
     let updatedMemories = memories;
     if (customization.memoryEnabled) {
@@ -593,17 +707,61 @@ export function GeminiChatWorkspace({
       systemPrompt: `${config.systemPrompt}\n${customizationPrompt}`.trim(),
     };
 
+    const replyId = `a-${Date.now()}`;
+    const replyTimestamp = new Date().toLocaleTimeString('tr-TR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    let usedWeb = false;
+
+    // Insert empty assistant bubble immediately for smooth word-by-word streaming
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === targetThreadId
+          ? {
+              ...t,
+              updatedAt: Date.now(),
+              messages: [
+                ...t.messages,
+                { id: replyId, role: 'assistant', content: '', timestamp: replyTimestamp },
+              ],
+            }
+          : t
+      )
+    );
+
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsSending(true);
     try {
-      const rawReply = await sendToCustomAI(
-        effectiveConfig,
-        historyBefore,
-        userPrompt,
-        customization.memoryEnabled ? updatedMemories : [],
-        imageDataUrl
-      );
-      const { cleanText, actions } = parseAIActions(rawReply);
+      const rawReply = await streamFromCustomAI(effectiveConfig, historyBefore, userPrompt, {
+        memories: customization.memoryEnabled ? updatedMemories : [],
+        imageDataUrl,
+        webSearch: forceWebSearch,
+        signal: controller.signal,
+        onMeta: (meta) => {
+          if (meta.usedWebSearch) usedWeb = true;
+        },
+        onChunk: (partial) => {
+          const { cleanText } = parseAIActions(partial);
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? {
+                    ...t,
+                    messages: t.messages.map((m) =>
+                      m.id === replyId
+                        ? { ...m, content: cleanText || partial, usedWebSearch: usedWeb }
+                        : m
+                    ),
+                  }
+                : t
+            )
+          );
+        },
+      });
 
+      const { cleanText, actions } = parseAIActions(rawReply);
       for (const act of actions) {
         if (act.domain === 'open_youtube') {
           const q = encodeURIComponent(act.arg || act.command || '');
@@ -615,23 +773,47 @@ export function GeminiChatWorkspace({
         }
       }
 
-      const replyMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content: cleanText || rawReply,
-        timestamp: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-      };
-
+      const finalContent = cleanText || rawReply || 'Yanıt tamamlandı.';
       setThreads((prev) =>
         prev.map((t) =>
           t.id === targetThreadId
-            ? { ...t, updatedAt: Date.now(), messages: [...t.messages, replyMsg] }
+            ? {
+                ...t,
+                updatedAt: Date.now(),
+                messages: t.messages.map((m) =>
+                  m.id === replyId ? { ...m, content: finalContent, usedWebSearch: usedWeb } : m
+                ),
+              }
             : t
         )
       );
+
+      // In Live Voice Mode, speak the answer aloud and automatically resume listening
+      if (liveVoiceRef.current && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(finalContent.replace(/[`*_#]/g, ''));
+        utter.lang = 'tr-TR';
+        utter.rate = 1.05;
+        utter.onend = () => {
+          if (liveVoiceRef.current) startLiveListening();
+        };
+        window.speechSynthesis.speak(utter);
+      }
     } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      // Remove empty placeholder bubble on error
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === targetThreadId
+            ? { ...t, messages: t.messages.filter((m) => m.id !== replyId || m.content.trim()) }
+            : t
+        )
+      );
       setErrorMsg(err instanceof Error ? err.message : 'RimAI sunucusuna ulaşılamadı.');
     } finally {
+      abortRef.current = null;
       setIsSending(false);
     }
   };
@@ -645,7 +827,9 @@ export function GeminiChatWorkspace({
       rawText ||
       (currentAttachment?.type === 'image'
         ? 'Görseldeki içeriği/soruyu anla ve doğrudan net şekilde yanıtla.'
-        : `Bu ${currentAttachment?.name} dosyasını kısaca özetle ve önemli noktaları çıkar.`);
+        : currentAttachment?.type === 'video'
+          ? 'Bu videonun 4 ana karesini incele ve videoda neler olduğunu özetle.'
+          : `Bu ${currentAttachment?.name} dosyasını kısaca özetle ve önemli noktaları çıkar.`);
 
     setInput('');
     setAttachment(null);
@@ -753,7 +937,9 @@ export function GeminiChatWorkspace({
       ? `${displayPrompt}\n\n[Eklenen Dosya: ${currentAttachment.name} (${currentAttachment.summaryInfo})]\n${currentAttachment.extractedText}`
       : displayPrompt;
 
-    await runModelRequest(targetId, historySnapshot, modelPrompt, currentAttachment?.imageDataUrl);
+    const useWeb = webSearchMode;
+    setWebSearchMode(false);
+    await runModelRequest(targetId, historySnapshot, modelPrompt, currentAttachment?.imageDataUrl, useWeb);
   };
 
   const handleRegenerate = async (assistantMsgId: string) => {
@@ -1043,6 +1229,19 @@ export function GeminiChatWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleLiveVoice}
+              title={liveVoiceMode ? 'Canlı sesli sohbeti kapat' : 'Canlı sesli sohbeti başlat'}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                liveVoiceMode
+                  ? 'border-emerald-300/60 bg-emerald-500/25 text-emerald-100 animate-pulse'
+                  : 'border-white/12 bg-white/[0.05] text-sky-100/85 hover:bg-white/10'
+              }`}
+            >
+              <Headphones className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{liveVoiceMode ? 'Canlı Ses Açık' : 'Canlı Ses'}</span>
+            </button>
             {activeThread.messages.length > 0 && (
               <button
                 type="button"
@@ -1132,8 +1331,18 @@ export function GeminiChatWorkspace({
                           <span>{msg.attachmentName}</span>
                         </div>
                       )}
+                      {msg.usedWebSearch && (
+                        <div className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-300/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                          <Globe className="h-3 w-3" />
+                          <span>Canlı İnternet</span>
+                        </div>
+                      )}
                       {msg.role === 'assistant' ? (
-                        <ChatMessageRenderer content={msg.content} />
+                        msg.content ? (
+                          <ChatMessageRenderer content={msg.content} />
+                        ) : (
+                          <span className="text-xs text-sky-200/70 animate-pulse">RimAI yazıyor...</span>
+                        )
                       ) : (
                         <div>{msg.content}</div>
                       )}
@@ -1234,9 +1443,23 @@ export function GeminiChatWorkspace({
         {/* Smart Multi-line Input + Attachments (Image/PDF/ZIP) + Image Gen + Voice Mic */}
         <div className="shrink-0 px-4 pb-5 pt-2">
           <div className="mx-auto w-full max-w-3xl flex flex-col gap-2">
-            {/* Active Attachment Preview Chip or Image Gen Banner */}
-            {(attachment || isParsingFile || imageGenMode) && (
+            {/* Active Attachment Preview Chip, Web Search, or Image Gen Banner */}
+            {(attachment || isParsingFile || imageGenMode || webSearchMode) && (
               <div className="flex flex-wrap items-center gap-2 px-1">
+                {webSearchMode && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/45 bg-emerald-500/20 px-3 py-1 text-[11px] font-semibold text-emerald-100">
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>Canlı İnternet Araması Aktif</span>
+                    <button
+                      type="button"
+                      onClick={() => setWebSearchMode(false)}
+                      className="ml-1 hover:text-white"
+                      aria-label="Web aramasını kapat"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
                 {isParsingFile && (
                   <div className="inline-flex items-center gap-2 rounded-2xl border border-sky-300/30 bg-sky-950/60 px-3 py-1.5 text-xs text-sky-100">
                     Dosya okunuyor...
@@ -1306,7 +1529,7 @@ export function GeminiChatWorkspace({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*,.pdf,.zip,.txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.csv,.xml,.yaml,.yml,.sql,.java"
+                accept="image/*,video/*,.pdf,.zip,.txt,.md,.json,.js,.jsx,.ts,.tsx,.py,.html,.css,.csv,.xml,.yaml,.yml,.sql,.java"
                 onChange={handleFileSelect}
                 className="hidden"
               />
@@ -1316,11 +1539,11 @@ export function GeminiChatWorkspace({
                 <button
                   type="button"
                   onClick={() => setPlusMenuOpen((prev) => !prev)}
-                  title="Dosya ekle, görsel üret veya ekranı göster"
+                  title="Dosya/video ekle, internette ara, görsel üret veya ekranı göster"
                   aria-label="Ekleme menüsü"
                   aria-expanded={plusMenuOpen}
                   className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all ${
-                    plusMenuOpen || imageGenMode
+                    plusMenuOpen || imageGenMode || webSearchMode
                       ? 'border-cyan-300/60 bg-sky-400/25 text-white rotate-45'
                       : 'border-white/15 bg-white/[0.06] text-sky-200 hover:bg-white/15 hover:text-white'
                   }`}
@@ -1329,7 +1552,7 @@ export function GeminiChatWorkspace({
                 </button>
 
                 {plusMenuOpen && (
-                  <div className="absolute bottom-12 left-0 z-50 w-60 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1">
+                  <div className="absolute bottom-12 left-0 z-50 w-64 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -1340,8 +1563,25 @@ export function GeminiChatWorkspace({
                     >
                       <Paperclip className="h-4 w-4 text-cyan-300 shrink-0" />
                       <div>
-                        <div className="font-semibold">Dosya veya Görsel Ekle</div>
-                        <div className="text-[10px] text-sky-200/55">Fotoğraf, PDF, ZIP, Kod</div>
+                        <div className="font-semibold">Dosya, Görsel veya Video</div>
+                        <div className="text-[10px] text-sky-200/55">Fotoğraf, MP4, PDF, ZIP, Kod</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        setWebSearchMode((prev) => !prev);
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-emerald-400/18 transition-colors"
+                    >
+                      <Globe className="h-4 w-4 text-emerald-300 shrink-0" />
+                      <div>
+                        <div className="font-semibold">
+                          {webSearchMode ? 'İnternet Aramasını Kapat' : 'Canlı İnternette Ara'}
+                        </div>
+                        <div className="text-[10px] text-sky-200/55">Güncel haber, döviz, bilgi</div>
                       </div>
                     </button>
 
@@ -1415,14 +1655,26 @@ export function GeminiChatWorkspace({
               >
                 {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
-              <button
-                type="submit"
-                disabled={(!input.trim() && !attachment) || isSending || isParsingFile}
-                aria-label="Gönder"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Send className="h-4 w-4" />
-              </button>
+              {isSending ? (
+                <button
+                  type="button"
+                  onClick={handleStopStreaming}
+                  title="Yanıtı durdur"
+                  aria-label="Yanıtı durdur"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-300/50 bg-rose-500/30 text-white hover:bg-rose-500/45 transition-all"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={(!input.trim() && !attachment) || isParsingFile}
+                  aria-label="Gönder"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              )}
             </form>
           </div>
         </div>
@@ -1461,9 +1713,14 @@ export function GeminiChatWorkspace({
                       )}
                     </div>
                   </div>
-                  <p className="text-[11px] text-white/55">
-                    Sohbet geçmişin ve RimAI özelleştirme ayarların bu hesaba özel olarak saklanır.
-                  </p>
+                  <div className="flex items-center gap-1.5 text-[11px] text-sky-200/75">
+                    <Cloud className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                    <span>
+                      {firebaseEnabled
+                        ? 'Firebase Bulut Senkronizasyonu aktif — geçmişin tüm cihazlarında eşitlenir.'
+                        : 'Cihaz içi güvenli profil aktif (Firebase değişkenleri eklenince bulut eşitlemesi açılır).'}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -1547,6 +1804,16 @@ export function GeminiChatWorkspace({
                           : 'Giriş Yap'}
                     </button>
                   </form>
+                  {firebaseEnabled && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handleGoogleSignIn}
+                      className="w-full rounded-xl border border-white/20 bg-white/10 py-2.5 text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-50"
+                    >
+                      Google ile Devam Et
+                    </button>
+                  )}
                 </div>
               )}
             </div>

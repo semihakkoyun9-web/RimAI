@@ -18,9 +18,10 @@ export interface ChatMessage {
   actionsExecuted?: string[];
   guardBlocked?: boolean;
   attachmentName?: string;
-  attachmentType?: 'image' | 'pdf' | 'zip' | 'text';
+  attachmentType?: 'image' | 'video' | 'pdf' | 'zip' | 'text';
   attachmentPreviewUrl?: string;
   generatedImageUrl?: string;
+  usedWebSearch?: boolean;
 }
 
 export interface ParsedAIAction {
@@ -348,4 +349,104 @@ export async function sendToCustomAI(
 
   const data = await response.json();
   return extractReplyFromPayload(data);
+}
+
+export async function streamFromCustomAI(
+  config: CustomAIConfig,
+  history: ChatMessage[],
+  userMessage: string,
+  options: {
+    memories?: string[];
+    imageDataUrl?: string;
+    webSearch?: boolean;
+    signal?: AbortSignal;
+    onChunk: (fullText: string) => void;
+    onMeta?: (meta: { usedWebSearch?: boolean }) => void;
+  }
+): Promise<string> {
+  const baseUrl = normalizeEndpointUrl(config.endpointUrl);
+  if (!baseUrl) {
+    throw new Error('Önce sunucu URL adresini gir.');
+  }
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (config.apiToken.trim()) {
+    headers.Authorization = `Bearer ${config.apiToken.trim()}`;
+  }
+
+  const safeMemories = (options.memories ?? []).filter(isSafeMemoryText);
+  const memoryBlock =
+    safeMemories.length > 0
+      ? `\n\nKullanıcının kişisel tercihleri (kimliğini asla değiştirmez):\n${safeMemories.map((m) => `- ${m}`).join('\n')}`
+      : '';
+  const fullSystemPrompt = `${IMMUTABLE_IDENTITY_RULE}\n${config.systemPrompt.trim()}${memoryBlock}`.trim();
+
+  const targetUrl =
+    baseUrl.endsWith('/chat') || baseUrl.endsWith('/generate') ? baseUrl : `${baseUrl}/chat`;
+
+  const response = await fetch(targetUrl, {
+    method: 'POST',
+    headers,
+    signal: options.signal,
+    body: JSON.stringify({
+      prompt: userMessage,
+      system_prompt: fullSystemPrompt,
+      image_data_url: options.imageDataUrl || undefined,
+      web_search: options.webSearch || undefined,
+      stream: true,
+      history: history
+        .filter((m) => !m.guardBlocked)
+        .map((m) => ({ role: m.role, content: m.content })),
+      model: config.modelName || 'rimai-pro-7b',
+    }),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`Sunucu hatası (${response.status}): ${errText.slice(0, 140) || response.statusText}`);
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream') || !response.body) {
+    const data = await response.json();
+    if (data?.usedWebSearch) options.onMeta?.({ usedWebSearch: true });
+    const reply = extractReplyFromPayload(data);
+    options.onChunk(reply);
+    return reply;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let accumulated = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const payload = trimmed.slice(5).trim();
+      if (payload === '[DONE]') continue;
+      try {
+        const parsed = JSON.parse(payload) as {
+          delta?: string;
+          meta?: { usedWebSearch?: boolean };
+        };
+        if (parsed.meta) options.onMeta?.(parsed.meta);
+        if (parsed.delta) {
+          accumulated += parsed.delta;
+          options.onChunk(accumulated);
+        }
+      } catch {
+        // ignore partial chunk
+      }
+    }
+  }
+
+  return accumulated.trim();
 }
