@@ -1748,11 +1748,11 @@ export function GeminiChatWorkspace({
 
         <div
           className={`flex-1 flex flex-col min-h-0 ${
-            activeThread.messages.length === 0 ? 'md:justify-center md:pb-20' : ''
+            activeThread.messages.length === 0 ? 'justify-center pb-10 md:pb-20' : ''
           }`}
         >
           {activeThread.messages.length === 0 ? (
-            <div className="flex-1 md:flex-none px-4 pb-6 md:pb-7 flex flex-col items-center justify-center text-center gap-4 animate-msg-enter">
+            <div className="px-4 pb-6 md:pb-7 flex flex-col items-center justify-center text-center gap-4 animate-msg-enter">
               <div className="relative">
                 <div className="absolute -inset-4 rounded-full bg-blue-500/30 blur-2xl" />
                 <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(56,189,248,0.65)]" />
