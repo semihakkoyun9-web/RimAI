@@ -1309,7 +1309,7 @@ export function GeminiChatWorkspace({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#060b16]/96 border-r border-white/[0.07] text-white">
+    <div className="flex h-full flex-col bg-gradient-to-r from-[#050a15]/78 via-[#050a15]/68 to-[#050a15]/48 backdrop-blur-2xl shadow-[12px_0_36px_rgba(2,6,18,0.45)] text-white">
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
         <div className="flex items-center gap-2">
           <RimAILogo className="h-7 w-7 drop-shadow-[0_0_12px_rgba(56,189,248,0.5)]" />
@@ -1410,9 +1410,9 @@ export function GeminiChatWorkspace({
         </button>
       </nav>
 
-      {/* Distinct Framed History Container Box */}
-      <div className="mx-2.5 mb-2 flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-sky-300/22 bg-[#050b18]/78 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-        <div className="shrink-0 px-2.5 pt-2.5 pb-2 border-b border-white/[0.07] flex flex-col gap-2">
+      {/* Distinct Framed History Container Box (soft seamless borders) */}
+      <div className="mx-2.5 mb-2 flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-[#040915]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+        <div className="shrink-0 px-2.5 pt-2.5 pb-2 flex flex-col gap-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-bold tracking-wide text-sky-100/85">
               Sohbet Geçmişi
@@ -1537,7 +1537,7 @@ export function GeminiChatWorkspace({
       </div>
 
       {/* Gemini-Style Compact Single-Row Profile & Settings Footer */}
-      <div className="border-t border-white/[0.07] px-2.5 py-2.5 flex items-center gap-1.5">
+      <div className="px-2.5 py-2.5 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => {
@@ -1589,7 +1589,7 @@ export function GeminiChatWorkspace({
         className="hidden md:block shrink-0 z-20 overflow-hidden"
       >
         {sidebarCollapsed ? (
-          <div className="flex h-full flex-col items-center justify-between bg-gradient-to-b from-[#070e1d]/95 to-[#030712]/98 border-r border-sky-400/18 py-4">
+          <div className="flex h-full flex-col items-center justify-between bg-[#050a15]/45 backdrop-blur-xl py-4">
             <div className="flex flex-col items-center gap-3">
               <button
                 type="button"
@@ -1669,7 +1669,7 @@ export function GeminiChatWorkspace({
 
       {/* Main Gemini-Style Chat Area */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 h-full">
-        <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 border-b border-sky-400/12">
+        <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 bg-gradient-to-b from-[#020612]/55 to-transparent">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"

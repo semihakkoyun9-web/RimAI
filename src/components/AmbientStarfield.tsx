@@ -76,13 +76,13 @@ export function AmbientStarfield() {
             0.5;
           const yakamozGlow = Math.pow(ripple, 5.0) * yakamozBand * 0.55;
 
-          // Combine gentle, dark underwater lighting (whisper-subtle so it never strains the eyes)
-          const intensity = caustic * (0.16 + surfaceDepth * 0.24) + yakamozGlow * 0.65;
+          // Combine gentle, dark underwater lighting (clearly visible underwater feel, zero eye strain)
+          const intensity = caustic * (0.21 + surfaceDepth * 0.30) + yakamozGlow * 0.78;
 
-          // Ultra-deep midnight ocean base + subdued bioluminescent sapphire/cyan crests
-          const r = Math.min(255, Math.floor(2 + surfaceDepth * 3 + intensity * 38));
-          const g = Math.min(255, Math.floor(5 + surfaceDepth * 12 + intensity * 105));
-          const b = Math.min(255, Math.floor(12 + surfaceDepth * 26 + intensity * 175));
+          // Deep midnight ocean base + rich sapphire/cyan bioluminescent water crests
+          const r = Math.min(255, Math.floor(2 + surfaceDepth * 4 + intensity * 46));
+          const g = Math.min(255, Math.floor(7 + surfaceDepth * 16 + intensity * 128));
+          const b = Math.min(255, Math.floor(17 + surfaceDepth * 34 + intensity * 212));
 
           const idx = (y * cw + x) * 4;
           data[idx] = r;
@@ -116,22 +116,22 @@ export function AmbientStarfield() {
       {/* Real-time subtle dark underwater caustics & bioluminescent water ripple canvas */}
       <canvas
         ref={canvasRef}
-        className="h-full w-full object-cover opacity-36 blur-[2px] scale-[1.02]"
+        className="h-full w-full object-cover opacity-54 blur-[2px] scale-[1.02]"
       />
 
       {/* Very soft diagonal underwater refraction shafts */}
       <div
-        className="animate-caustic-sway absolute -top-24 left-[18%] h-[72vh] w-64 -rotate-12 bg-gradient-to-b from-sky-300/[0.06] via-blue-500/[0.025] to-transparent blur-3xl"
+        className="animate-caustic-sway absolute -top-24 left-[18%] h-[72vh] w-64 -rotate-12 bg-gradient-to-b from-sky-300/[0.08] via-blue-500/[0.035] to-transparent blur-3xl"
         style={{ '--caustic-dur': '12s' } as React.CSSProperties}
       />
       <div
-        className="animate-caustic-sway absolute -top-28 right-[20%] h-[68vh] w-56 rotate-8 bg-gradient-to-b from-cyan-300/[0.05] via-blue-600/[0.02] to-transparent blur-3xl"
+        className="animate-caustic-sway absolute -top-28 right-[20%] h-[68vh] w-56 rotate-8 bg-gradient-to-b from-cyan-300/[0.07] via-blue-600/[0.03] to-transparent blur-3xl"
         style={{ '--caustic-dur': '15s', animationDelay: '-5s' } as React.CSSProperties}
       />
 
-      {/* Deep calm dark ocean veil + vignette so the screen is ultra-comfortable on the eyes */}
-      <div className="absolute inset-0 bg-[#02050d]/42" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,transparent_12%,rgba(2,5,13,0.78)_100%)]" />
+      {/* Gentle dark ocean veil + soft edge vignette */}
+      <div className="absolute inset-0 bg-[#02050d]/22" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,transparent_16%,rgba(2,5,13,0.60)_100%)]" />
     </div>
   );
 }
