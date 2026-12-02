@@ -14,7 +14,6 @@ import {
   Headphones,
   Image as ImageIcon,
   ImagePlus,
-  ListChecks,
   LogOut,
   Menu,
   MessageSquare,
@@ -28,6 +27,7 @@ import {
   Pin,
   Plus,
   Puzzle,
+  Radar,
   RotateCcw,
   Search,
   Send,
@@ -354,7 +354,7 @@ export function GeminiChatWorkspace({
   const [activeModal, setActiveModal] = useState<
     'none' | 'profile' | 'settings' | 'extension' | 'pwa' | 'notes' | 'gallery'
   >('none');
-  const [workMode, setWorkMode] = useState<'chat' | 'task'>('chat');
+  const [workMode, setWorkMode] = useState<'chat' | 'research'>('chat');
   const [notes, setNotes] = useState<RimNote[]>(() => loadNotes(loadActiveUser()?.email));
   const [noteTitleDraft, setNoteTitleDraft] = useState('');
   const [noteBodyDraft, setNoteBodyDraft] = useState('');
@@ -1190,11 +1190,11 @@ export function GeminiChatWorkspace({
       ? `${displayPrompt}\n\n[Eklenen Dosya: ${currentAttachment.name} (${currentAttachment.summaryInfo})]\n${currentAttachment.extractedText}`
       : displayPrompt;
     const modelPrompt =
-      workMode === 'task'
-        ? `[GÖREV MODU: Net, adım adım uygulanabilir bir plan, kontrol listesi ve somut adımlar halinde yanıtla.]\n${basePrompt}`
+      workMode === 'research'
+        ? `[DERİN ARAŞTIRMA MODU: Konuyu güncel kaynaklarla çok yönlü analiz et; Kısa Özet, Temel Bulgular, Detaylı İnceleme ve Sonuç başlıklarıyla kapsamlı, net ve güvenilir bir rapor halinde sun.]\n${basePrompt}`
         : basePrompt;
 
-    const useWeb = webSearchMode;
+    const useWeb = webSearchMode || workMode === 'research';
     setWebSearchMode(false);
     await runModelRequest(targetId, historySnapshot, modelPrompt, currentAttachment?.imageDataUrl, useWeb);
   };
@@ -1391,21 +1391,21 @@ export function GeminiChatWorkspace({
         <button
           type="button"
           onClick={() => {
-            setWorkMode((prev) => (prev === 'task' ? 'chat' : 'task'));
+            setWorkMode((prev) => (prev === 'research' ? 'chat' : 'research'));
             setMobileSidebarOpen(false);
           }}
           className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors ${
-            workMode === 'task'
+            workMode === 'research'
               ? 'bg-blue-500/20 text-sky-200'
               : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
           }`}
         >
           <span className="flex items-center gap-2.5">
-            <ListChecks className={`h-4 w-4 shrink-0 ${workMode === 'task' ? 'text-sky-300' : 'text-slate-400'}`} />
-            <span>Görev modu</span>
+            <Radar className={`h-4 w-4 shrink-0 ${workMode === 'research' ? 'text-sky-300' : 'text-slate-400'}`} />
+            <span>Derin araştırma</span>
           </span>
-          {workMode === 'task' && (
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-300" />
+          {workMode === 'research' && (
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
           )}
         </button>
       </nav>
@@ -1695,25 +1695,29 @@ export function GeminiChatWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Desktop: Browser Extension Install Button */}
+            {/* Desktop: Sleek Luminous Glass Extension Install Button */}
             <button
               type="button"
               onClick={() => setActiveModal('extension')}
               title="RimAI Chrome / Edge / Brave eklentisini ekle"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-sky-300/28 bg-sky-400/12 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 hover:border-cyan-300/45 transition-all"
+              className="group relative hidden md:inline-flex items-center gap-2 overflow-hidden rounded-full border border-sky-300/35 bg-gradient-to-r from-sky-500/20 via-blue-500/22 to-indigo-500/20 px-3.5 py-1.5 text-[11.5px] font-semibold tracking-[-0.01em] text-sky-50 shadow-[inset_0_1px_0_rgba(224,242,254,0.34),0_4px_18px_rgba(37,99,235,0.26)] backdrop-blur-md transition-all duration-200 hover:-translate-y-[1px] hover:border-sky-300/60 hover:from-sky-400/30 hover:via-blue-500/32 hover:to-indigo-500/28 hover:shadow-[inset_0_1px_0_rgba(224,242,254,0.5),0_6px_24px_rgba(56,189,248,0.36)] active:translate-y-0"
             >
-              <Puzzle className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-400/20 text-sky-200 transition-colors group-hover:bg-sky-300/30 group-hover:text-white">
+                <Puzzle className="h-3 w-3" />
+              </span>
               <span>Eklentiyi Ekle</span>
             </button>
 
-            {/* Mobile: PWA Install Button */}
+            {/* Mobile: Sleek Luminous Glass PWA Install Button */}
             <button
               type="button"
               onClick={handleInstallPwaClick}
               title="RimAI uygulamasını ana ekrana kur (PWA)"
-              className="inline-flex md:hidden items-center gap-1.5 rounded-full border border-sky-300/28 bg-sky-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
+              className="group relative inline-flex md:hidden items-center gap-1.5 overflow-hidden rounded-full border border-sky-300/35 bg-gradient-to-r from-sky-500/22 via-blue-500/24 to-indigo-500/20 pl-2 pr-3 py-1 text-[11px] font-semibold tracking-[-0.01em] text-sky-50 shadow-[inset_0_1px_0_rgba(224,242,254,0.34),0_4px_16px_rgba(37,99,235,0.28)] backdrop-blur-md transition-all active:scale-95"
             >
-              <Smartphone className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-400/20 text-sky-200">
+                <Smartphone className="h-3 w-3" />
+              </span>
               <span>Uygulamayı Kur</span>
             </button>
 
@@ -2288,7 +2292,7 @@ export function GeminiChatWorkspace({
             </form>
             </div>
 
-            {/* Gemini-Style Sleek Mode Switcher (Sohbet | Görev) */}
+            {/* Sleek Mode Switcher (Sohbet | Araştırma) */}
             {activeThread.messages.length === 0 && (
               <div className="mt-2.5 flex items-center justify-center">
                 <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#070f20]/80 p-1 backdrop-blur-md">
@@ -2305,14 +2309,15 @@ export function GeminiChatWorkspace({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setWorkMode('task')}
-                    className={`rounded-full px-4 py-1 text-xs font-medium transition-all ${
-                      workMode === 'task'
-                        ? 'bg-blue-500/25 text-sky-200 shadow-sm'
+                    onClick={() => setWorkMode('research')}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-medium transition-all ${
+                      workMode === 'research'
+                        ? 'bg-blue-500/28 text-sky-100 shadow-sm'
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    Görev
+                    <Radar className="h-3 w-3 text-sky-300" />
+                    <span>Araştırma</span>
                   </button>
                 </div>
               </div>
