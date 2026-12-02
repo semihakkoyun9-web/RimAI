@@ -24,18 +24,18 @@ export function RimAILogo({ className = 'h-7 w-7' }: RimAILogoProps) {
     >
       <defs>
         <linearGradient id={ringId} x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#67e8f9" />
-          <stop offset="50%" stopColor="#38bdf8" />
-          <stop offset="100%" stopColor="#3b82f6" />
+          <stop offset="0%" stopColor="#5eead4" />
+          <stop offset="50%" stopColor="#2dd4bf" />
+          <stop offset="100%" stopColor="#0891b2" />
         </linearGradient>
         <linearGradient id={coreId} x1="20" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="55%" stopColor="#bae6fd" />
-          <stop offset="100%" stopColor="#38bdf8" />
+          <stop offset="0%" stopColor="#f0fdfa" />
+          <stop offset="55%" stopColor="#99f6e4" />
+          <stop offset="100%" stopColor="#2dd4bf" />
         </linearGradient>
         <radialGradient id={glowId} cx="50%" cy="45%" r="55%">
-          <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#081226" stopOpacity="0.95" />
+          <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#031620" stopOpacity="0.96" />
         </radialGradient>
       </defs>
 
@@ -53,8 +53,8 @@ export function RimAILogo({ className = 'h-7 w-7' }: RimAILogoProps) {
 
       <path
         d="M15 21C19 14.5 26 11 34 11.5C43 12 50 18.5 51.5 27.5"
-        stroke="#67e8f9"
-        strokeOpacity="0.55"
+        stroke="#5eead4"
+        strokeOpacity="0.6"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
@@ -64,7 +64,7 @@ export function RimAILogo({ className = 'h-7 w-7' }: RimAILogoProps) {
         fill={`url(#${coreId})`}
       />
 
-      <circle cx="48" cy="17" r="3" fill="#67e8f9" />
+      <circle cx="48" cy="17" r="3" fill="#5eead4" />
     </svg>
   );
 }

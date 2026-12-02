@@ -20,7 +20,7 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #04060c;
+    background-color: #020a11;
     overscroll-behavior: none;
   }
 
@@ -32,76 +32,76 @@
   }
 }
 
-/* VisionOS / Obsidian Liquid Glass Surfaces */
+/* VisionOS / Bioluminescent Abyss Liquid Glass Surfaces */
 .glass-obsidian {
   background: linear-gradient(
     160deg,
-    rgba(12, 20, 36, 0.36) 0%,
-    rgba(8, 13, 25, 0.44) 55%,
-    rgba(6, 10, 20, 0.50) 100%
+    rgba(4, 24, 34, 0.38) 0%,
+    rgba(2, 16, 24, 0.46) 55%,
+    rgba(1, 11, 18, 0.52) 100%
   );
   backdrop-filter: blur(24px) saturate(175%);
   -webkit-backdrop-filter: blur(24px) saturate(175%);
   box-shadow:
-    0 24px 64px -12px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.34),
-    inset 0 -1px 0 0 rgba(255, 255, 255, 0.10);
+    0 24px 64px -12px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 0 rgba(153, 246, 228, 0.32),
+    inset 0 -1px 0 0 rgba(94, 234, 212, 0.12);
 }
 
 /* Translucent yet high-readability frosted boxes inside tool views */
 .rim-tool-surface :is(div, section, article, li, label, form)[class*="rounded-2xl"][class*="border"],
 .rim-tool-surface :is(div, section, article, li, label, form)[class*="rounded-xl"][class*="border"] {
-  background-color: rgba(8, 16, 32, 0.74) !important;
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border-color: rgba(186, 230, 253, 0.26) !important;
+  background-color: rgba(3, 20, 29, 0.76) !important;
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border-color: rgba(94, 234, 212, 0.28) !important;
   box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    0 8px 22px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(204, 251, 241, 0.16);
 }
 
 .rim-tool-surface :is(input, textarea, select) {
-  background-color: rgba(6, 14, 28, 0.78) !important;
-  border-color: rgba(186, 230, 253, 0.28) !important;
+  background-color: rgba(2, 16, 24, 0.80) !important;
+  border-color: rgba(94, 234, 212, 0.28) !important;
   color: #ffffff;
 }
 
 .rim-tool-surface button[class*="border"] {
-  background-color: rgba(12, 24, 46, 0.72);
-  border-color: rgba(186, 230, 253, 0.28);
+  background-color: rgba(4, 26, 36, 0.74);
+  border-color: rgba(94, 234, 212, 0.28);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
 .rim-tool-surface button[class*="border"]:hover:not(:disabled) {
-  background-color: rgba(20, 38, 68, 0.84);
-  border-color: rgba(125, 211, 252, 0.45);
+  background-color: rgba(8, 42, 56, 0.86);
+  border-color: rgba(45, 212, 191, 0.5);
 }
 
 .glass-tile {
   background: linear-gradient(
     160deg,
-    rgba(12, 24, 46, 0.76) 0%,
-    rgba(8, 16, 34, 0.82) 100%
+    rgba(4, 28, 38, 0.78) 0%,
+    rgba(2, 18, 26, 0.84) 100%
   );
-  border-color: rgba(147, 216, 253, 0.30);
+  border-color: rgba(94, 234, 212, 0.30);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(186, 230, 253, 0.28);
+    0 6px 18px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(204, 251, 241, 0.26);
 }
 
 .glass-tile:hover:not(:disabled) {
   background: linear-gradient(
     160deg,
-    rgba(30, 52, 88, 0.82) 0%,
-    rgba(16, 30, 56, 0.88) 100%
+    rgba(8, 44, 58, 0.86) 0%,
+    rgba(4, 26, 38, 0.90) 100%
   );
-  border-color: rgba(125, 211, 252, 0.45);
+  border-color: rgba(45, 212, 191, 0.52);
   box-shadow:
-    0 10px 26px rgba(14, 165, 233, 0.22),
-    inset 0 1px 0 rgba(186, 230, 253, 0.38);
+    0 10px 26px rgba(20, 184, 166, 0.26),
+    inset 0 1px 0 rgba(204, 251, 241, 0.40);
 }
 
 @keyframes handle-breathe {
@@ -297,10 +297,10 @@
     from var(--rim-orbit-angle),
     transparent 0deg,
     transparent 215deg,
-    rgba(56, 189, 248, 0.55) 260deg,
-    rgba(240, 249, 255, 0.95) 295deg,
-    rgba(34, 211, 238, 0.85) 320deg,
-    rgba(59, 130, 246, 0.45) 342deg,
+    rgba(20, 184, 166, 0.62) 260deg,
+    rgba(240, 253, 250, 0.96) 295deg,
+    rgba(45, 212, 191, 0.9) 320deg,
+    rgba(16, 185, 129, 0.5) 342deg,
     transparent 360deg
   );
   animation: rim-orbit-spin 5.5s linear infinite;
@@ -313,14 +313,70 @@
 .rim-wave-aura {
   background: linear-gradient(
     110deg,
-    rgba(56, 189, 248, 0.22),
-    rgba(125, 211, 252, 0.42),
-    rgba(240, 249, 255, 0.28),
-    rgba(59, 130, 246, 0.35),
-    rgba(34, 211, 238, 0.22)
+    rgba(20, 184, 166, 0.24),
+    rgba(45, 212, 191, 0.42),
+    rgba(204, 251, 241, 0.24),
+    rgba(16, 185, 129, 0.34),
+    rgba(6, 182, 212, 0.24)
   );
   background-size: 240% 240%;
   animation: rim-wave-slide 6s ease-in-out infinite;
+}
+
+/* Bioluminescent Deep-Sea Background Animations */
+@keyframes caustic-sway {
+  0%, 100% {
+    transform: translate3d(-16px, 0, 0) skewX(-6deg) scaleX(0.95);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(22px, 12px, 0) skewX(5deg) scaleX(1.12);
+    opacity: 0.82;
+  }
+}
+
+@keyframes bio-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate3d(var(--bio-drift, 16px), -52vh, 0) scale(1.08);
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(calc(var(--bio-drift, 16px) * -0.6), -108vh, 0) scale(0.85);
+    opacity: 0;
+  }
+}
+
+@keyframes bio-wave {
+  0%, 100% {
+    transform: translate3d(-2%, 6px, 0) scaleY(1);
+    opacity: 0.26;
+  }
+  50% {
+    transform: translate3d(2%, -10px, 0) scaleY(1.08);
+    opacity: 0.42;
+  }
+}
+
+.animate-caustic-sway {
+  animation: caustic-sway var(--caustic-dur, 12s) ease-in-out infinite;
+}
+
+.animate-bio-rise {
+  animation: bio-rise var(--bio-dur, 16s) ease-in-out var(--bio-delay, 0s) infinite;
+}
+
+.animate-bio-wave {
+  animation: bio-wave 14s ease-in-out infinite;
 }
 
 .animate-sparkle-float {
@@ -339,6 +395,9 @@
   .animate-orb-breathe,
   .rim-orbit-beam,
   .rim-wave-aura,
+  .animate-caustic-sway,
+  .animate-bio-rise,
+  .animate-bio-wave,
   .animate-sparkle-float,
   .animate-sparkle-float-alt {
     animation: none;

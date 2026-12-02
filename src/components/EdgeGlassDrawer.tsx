@@ -123,7 +123,7 @@ function renderToolIcon(id: ToolId) {
     case 'app-locker':
       return <KeyRound className={`${cls} text-amber-300`} />;
     case 'link-cleaner':
-      return <Link2Off className={`${cls} text-sky-300`} />;
+      return <Link2Off className={`${cls} text-teal-300`} />;
     case 'smart-clipboard':
       return <ClipboardList className={`${cls} text-teal-200`} />;
     case 'notification-hub':
@@ -143,7 +143,7 @@ function renderToolIcon(id: ToolId) {
     case 'color-palette':
       return <Palette className={`${cls} text-cyan-200`} />;
     case 'voice-memo':
-      return <Mic className={`${cls} text-sky-300`} />;
+      return <Mic className={`${cls} text-teal-300`} />;
     case 'text-diff':
       return <FileDiff className={`${cls} text-indigo-200`} />;
     case 'file-hash':
@@ -570,7 +570,7 @@ export function EdgeGlassDrawer({
           <header className="flex h-14 shrink-0 items-center justify-between gap-2 px-4 border-b border-white/[0.08]">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-[16px] font-semibold tracking-[-0.02em] text-white shrink-0">
-                Rim<span className="text-sky-300">AI</span>
+                Rim<span className="text-teal-300">AI</span>
                 {toolsOnly && (
                   <span className="ml-1.5 text-xs font-medium text-white/55">Araçlar</span>
                 )}
@@ -606,7 +606,7 @@ export function EdgeGlassDrawer({
                   aria-expanded={isSettingsOpen}
                   className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all active:scale-95 ${
                     isSettingsOpen
-                      ? 'border-sky-300/45 bg-sky-400/25 text-white'
+                      ? 'border-teal-300/45 bg-teal-400/25 text-white'
                       : 'border-white/12 bg-white/[0.06] text-white/75 hover:bg-white/15 hover:text-white'
                   }`}
                 >
@@ -644,7 +644,7 @@ export function EdgeGlassDrawer({
 
               {/* 0. Native Android System-Wide Edge Overlay (APK only) */}
               {Boolean(getRimAIHost()) && (
-                <section className="rounded-2xl border border-sky-300/30 bg-sky-400/12 p-3.5 flex flex-col gap-2.5">
+                <section className="rounded-2xl border border-teal-300/30 bg-teal-400/12 p-3.5 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-semibold text-white">
@@ -661,7 +661,7 @@ export function EdgeGlassDrawer({
                     className={`w-full rounded-xl py-2.5 text-xs font-semibold transition-all active:scale-[0.98] ${
                       overlayRunning
                         ? 'border border-rose-300/35 bg-rose-400/20 text-rose-100'
-                        : 'border border-sky-300/45 bg-sky-400/25 text-white'
+                        : 'border border-teal-300/45 bg-teal-400/25 text-white'
                     }`}
                   >
                     {overlayRunning
@@ -691,11 +691,11 @@ export function EdgeGlassDrawer({
                     onClick={() => onChangeDisplayMode('fullscreen')}
                     className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition-all ${
                       isFullScreen
-                        ? 'border-sky-300/45 bg-sky-400/20 text-white'
+                        ? 'border-teal-300/45 bg-teal-400/20 text-white'
                         : 'border-white/12 bg-white/[0.04] text-white/70 hover:bg-white/10'
                     }`}
                   >
-                    <Maximize2 className="h-4 w-4 text-sky-300" />
+                    <Maximize2 className="h-4 w-4 text-teal-300" />
                     <span>Tam Ekran</span>
                   </button>
 
@@ -712,11 +712,11 @@ export function EdgeGlassDrawer({
                       isAppleMobile
                         ? 'border-white/[0.06] bg-white/[0.02] text-white/30 cursor-not-allowed'
                         : !isFullScreen
-                          ? 'border-sky-300/45 bg-sky-400/20 text-white'
+                          ? 'border-teal-300/45 bg-teal-400/20 text-white'
                           : 'border-white/12 bg-white/[0.04] text-white/70 hover:bg-white/10'
                     }`}
                   >
-                    <PanelRight className="h-4 w-4 text-sky-300" />
+                    <PanelRight className="h-4 w-4 text-teal-300" />
                     <span>Kenar Çubuğu</span>
                     {isAppleMobile && (
                       <span className="text-[9px] font-normal text-white/40">Apple&apos;da pasif</span>
@@ -734,7 +734,7 @@ export function EdgeGlassDrawer({
                         onClick={() => onChangeSide('left')}
                         className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[11px] font-medium ${
                           isLeft
-                            ? 'border-sky-300/45 bg-sky-400/20 text-white'
+                            ? 'border-teal-300/45 bg-teal-400/20 text-white'
                             : 'border-white/12 bg-white/[0.05] text-white/65 hover:text-white'
                         }`}
                       >
@@ -746,7 +746,7 @@ export function EdgeGlassDrawer({
                         onClick={() => onChangeSide('right')}
                         className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-[11px] font-medium ${
                           !isLeft
-                            ? 'border-sky-300/45 bg-sky-400/20 text-white'
+                            ? 'border-teal-300/45 bg-teal-400/20 text-white'
                             : 'border-white/12 bg-white/[0.05] text-white/65 hover:text-white'
                         }`}
                       >
@@ -804,7 +804,7 @@ export function EdgeGlassDrawer({
                     />
                     <button
                       type="submit"
-                      className="min-h-[38px] w-full rounded-xl border border-sky-300/40 bg-sky-400/20 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-400/30"
+                      className="min-h-[38px] w-full rounded-xl border border-teal-300/40 bg-teal-400/20 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-400/30"
                     >
                       Yönetici Girişi Yap
                     </button>
@@ -851,7 +851,7 @@ export function EdgeGlassDrawer({
                       }}
                       className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all ${
                         mainTab === 'ai'
-                          ? 'bg-sky-400/25 text-white border border-sky-300/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.35)]'
+                          ? 'bg-teal-400/25 text-white border border-teal-300/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.35)]'
                           : 'text-white/55 hover:text-white/85'
                       }`}
                     >

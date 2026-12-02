@@ -1225,13 +1225,13 @@ export function GeminiChatWorkspace({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-gradient-to-b from-[#081226]/95 via-[#070f20]/95 to-[#050b18]/98 border-r border-sky-400/18 text-white">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#041721]/95 via-[#03111a]/95 to-[#020a11]/98 border-r border-teal-400/18 text-white">
       <div className="flex items-center justify-between px-4 pt-4 pb-3">
         <div className="flex items-center gap-2.5">
-          <RimAILogo className="h-8 w-8 drop-shadow-[0_0_12px_rgba(56,189,248,0.45)]" />
+          <RimAILogo className="h-8 w-8 drop-shadow-[0_0_12px_rgba(45,212,191,0.45)]" />
           <span className="text-[17px] font-extrabold tracking-[-0.02em]">
             Rim
-            <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-cyan-300 via-teal-400 to-emerald-400 bg-clip-text text-transparent">
               AI
             </span>
           </span>
@@ -1241,14 +1241,14 @@ export function GeminiChatWorkspace({
           onClick={() => setSidebarCollapsed(true)}
           title="Kenar çubuğunu daralt"
           aria-label="Kenar çubuğunu daralt"
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-200/75 hover:bg-white/10 hover:text-white transition-colors"
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-teal-200/75 hover:bg-white/10 hover:text-white transition-colors"
         >
           <PanelLeftClose className="h-4 w-4" />
         </button>
         <button
           type="button"
           onClick={() => setMobileSidebarOpen(false)}
-          className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-sky-300/25 bg-sky-400/10 text-sky-100"
+          className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-teal-300/25 bg-teal-400/10 text-teal-100"
           aria-label="Menüyü kapat"
         >
           <X className="h-4 w-4" />
@@ -1260,7 +1260,7 @@ export function GeminiChatWorkspace({
         <button
           type="button"
           onClick={handleNewChat}
-          className="flex w-full items-center gap-2.5 rounded-2xl border border-sky-400/35 bg-gradient-to-r from-sky-500/25 to-blue-600/25 px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(14,165,233,0.18)] transition-all hover:from-sky-500/35 hover:to-blue-600/35 active:scale-[0.98]"
+          className="flex w-full items-center gap-2.5 rounded-2xl border border-teal-400/35 bg-gradient-to-r from-teal-500/25 to-cyan-600/25 px-3.5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(20,184,166,0.18)] transition-all hover:from-teal-500/35 hover:to-cyan-600/35 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4 text-cyan-300" />
           <span>Yeni Sohbet</span>
@@ -1268,25 +1268,25 @@ export function GeminiChatWorkspace({
       </div>
 
       {/* Distinct Framed History Container Box */}
-      <div className="mx-2.5 mb-2 flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-sky-300/22 bg-[#040a16]/78 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+      <div className="mx-2.5 mb-2 flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border border-teal-300/22 bg-[#021017]/78 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
         <div className="shrink-0 px-2.5 pt-2.5 pb-2 border-b border-white/[0.07] flex flex-col gap-2">
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-bold tracking-wide text-sky-100/85">
+            <span className="text-[11px] font-bold tracking-wide text-teal-100/85">
               Sohbet Geçmişi
             </span>
-            <span className="rounded-full bg-sky-400/15 border border-sky-300/25 px-2 py-0.5 text-[10px] font-semibold text-sky-200">
+            <span className="rounded-full bg-teal-400/15 border border-teal-300/25 px-2 py-0.5 text-[10px] font-semibold text-teal-200">
               {threads.length}
             </span>
           </div>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-200/45" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-teal-200/45" />
             <input
               ref={historySearchRef}
               type="search"
               value={historyQuery}
               onChange={(e) => setHistoryQuery(e.target.value)}
               placeholder="Geçmişte ara... (Ctrl+K)"
-              className="w-full rounded-xl border border-white/10 bg-white/[0.05] pl-8 pr-2.5 py-1.5 text-xs text-white placeholder:text-sky-200/40 focus:border-sky-300/45 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-white/[0.05] pl-8 pr-2.5 py-1.5 text-xs text-white placeholder:text-teal-200/40 focus:border-teal-300/45 focus:outline-none"
             />
           </div>
         </div>
@@ -1300,7 +1300,7 @@ export function GeminiChatWorkspace({
         ) : (
           filteredGroups.map((group) => (
             <div key={group.label} className="flex flex-col gap-1">
-              <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-200/45">
+              <div className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-200/45">
                 {group.label}
               </div>
               {group.items.map((thread) => {
@@ -1325,7 +1325,7 @@ export function GeminiChatWorkspace({
                     }}
                     className={`group flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-sky-400/18 text-white border border-sky-300/30 font-semibold'
+                        ? 'bg-teal-400/18 text-white border border-teal-300/30 font-semibold'
                         : 'text-white/75 hover:bg-white/[0.06] hover:text-white border border-transparent'
                     }`}
                   >
@@ -1333,7 +1333,7 @@ export function GeminiChatWorkspace({
                       {thread.pinned ? (
                         <Pin className="h-3 w-3 shrink-0 text-cyan-300" />
                       ) : (
-                        <MessageSquare className="h-3.5 w-3.5 shrink-0 text-sky-300/55" />
+                        <MessageSquare className="h-3.5 w-3.5 shrink-0 text-teal-300/55" />
                       )}
                       {isRenaming ? (
                         <input
@@ -1370,7 +1370,7 @@ export function GeminiChatWorkspace({
                           type="button"
                           onClick={(e) => handleStartRename(thread, e)}
                           title="Yeniden adlandır"
-                          className="flex h-6 w-6 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-sky-200"
+                          className="flex h-6 w-6 items-center justify-center rounded-lg text-white/55 hover:bg-white/10 hover:text-teal-200"
                         >
                           <Pencil className="h-3 w-3" />
                         </button>
@@ -1394,7 +1394,7 @@ export function GeminiChatWorkspace({
       </div>
 
       {/* Bottom Pinned: Profile & Settings */}
-      <div className="border-t border-sky-400/15 p-3 flex flex-col gap-1.5">
+      <div className="border-t border-teal-400/15 p-3 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={() => {
@@ -1402,16 +1402,16 @@ export function GeminiChatWorkspace({
             setActiveModal('profile');
             setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/85 transition-all hover:bg-sky-400/12"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/85 transition-all hover:bg-teal-400/12"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/30 to-blue-500/30 border border-sky-300/45 text-[11px] font-bold text-white">
-            {user ? user.name.slice(0, 1).toUpperCase() : <User className="h-3.5 w-3.5 text-sky-200" />}
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/30 to-teal-500/30 border border-teal-300/45 text-[11px] font-bold text-white">
+            {user ? user.name.slice(0, 1).toUpperCase() : <User className="h-3.5 w-3.5 text-teal-200" />}
           </div>
           <div className="min-w-0 text-left">
             <div className="truncate font-semibold text-white">
               {user ? user.name : 'Giriş Yap / Kayıt Ol'}
             </div>
-            <div className="truncate text-[10px] text-sky-200/55">
+            <div className="truncate text-[10px] text-teal-200/55">
               {user ? (isAdmin ? 'Yönetici • ' : '') + user.email : 'Profilini oluştur'}
             </div>
           </div>
@@ -1424,10 +1424,10 @@ export function GeminiChatWorkspace({
             setActiveModal('settings');
             setMobileSidebarOpen(false);
           }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/80 transition-all hover:bg-sky-400/12 hover:text-white"
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-white/80 transition-all hover:bg-teal-400/12 hover:text-white"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] border border-sky-300/20">
-            <Settings className="h-3.5 w-3.5 text-sky-200" />
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] border border-teal-300/20">
+            <Settings className="h-3.5 w-3.5 text-teal-200" />
           </div>
           <span>RimAI Ayarları</span>
         </button>
@@ -1436,7 +1436,7 @@ export function GeminiChatWorkspace({
   );
 
   return (
-    <div className="fixed inset-0 flex h-dvh w-screen overflow-hidden bg-[#070f1f] text-white">
+    <div className="fixed inset-0 flex h-dvh w-screen overflow-hidden bg-[#020a11] text-white">
       <AmbientStarfield />
 
       {/* Desktop Collapsible Left Sidebar (Spring Animated Width) */}
@@ -1447,13 +1447,13 @@ export function GeminiChatWorkspace({
         className="hidden md:block shrink-0 z-20 overflow-hidden"
       >
         {sidebarCollapsed ? (
-          <div className="flex h-full flex-col items-center justify-between bg-gradient-to-b from-[#081226]/95 to-[#050b18]/98 border-r border-sky-400/18 py-4">
+          <div className="flex h-full flex-col items-center justify-between bg-gradient-to-b from-[#041721]/95 to-[#020a11]/98 border-r border-teal-400/18 py-4">
             <div className="flex flex-col items-center gap-3">
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
                 title="Menüyü genişlet"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-sky-200 hover:bg-sky-400/20"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-300/25 bg-teal-400/10 text-teal-200 hover:bg-teal-400/20"
               >
                 <PanelLeftOpen className="h-4 w-4" />
               </button>
@@ -1461,7 +1461,7 @@ export function GeminiChatWorkspace({
                 type="button"
                 onClick={handleNewChat}
                 title="Yeni Sohbet"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/20 text-cyan-300 hover:bg-sky-500/30"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-teal-400/35 bg-teal-500/20 text-cyan-300 hover:bg-teal-500/30"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -1472,7 +1472,7 @@ export function GeminiChatWorkspace({
                   window.setTimeout(() => historySearchRef.current?.focus(), 80);
                 }}
                 title="Geçmişte Ara (Ctrl+K)"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sky-200/75 hover:bg-white/10"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-teal-200/75 hover:bg-white/10"
               >
                 <Search className="h-4 w-4" />
               </button>
@@ -1482,7 +1482,7 @@ export function GeminiChatWorkspace({
                 type="button"
                 onClick={() => setActiveModal('profile')}
                 title={user ? user.name : 'Profil'}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-300/40 bg-sky-400/20 text-xs font-bold text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-teal-300/40 bg-teal-400/20 text-xs font-bold text-white"
               >
                 {user ? user.name.slice(0, 1).toUpperCase() : <User className="h-4 w-4" />}
               </button>
@@ -1490,7 +1490,7 @@ export function GeminiChatWorkspace({
                 type="button"
                 onClick={() => setActiveModal('settings')}
                 title="RimAI Ayarları"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-sky-200 hover:bg-white/15"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-teal-200 hover:bg-white/15"
               >
                 <Settings className="h-4 w-4" />
               </button>
@@ -1527,26 +1527,26 @@ export function GeminiChatWorkspace({
 
       {/* Main Gemini-Style Chat Area */}
       <div className="relative z-10 flex flex-1 flex-col min-w-0 h-full">
-        <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 border-b border-sky-400/12">
+        <header className="flex h-14 shrink-0 items-center justify-between px-4 md:px-6 border-b border-teal-400/12">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/10 text-white"
+              className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-teal-300/25 bg-teal-400/10 text-white"
               aria-label="Geçmiş menüsünü aç"
             >
               <Menu className="h-4 w-4" />
             </button>
             <span className="md:hidden text-[16px] font-bold tracking-[-0.02em] shrink-0">
-              Rim<span className="text-sky-300">AI</span>
+              Rim<span className="text-teal-300">AI</span>
             </span>
             {sidebarCollapsed && (
               <span className="hidden md:inline-block text-[16px] font-bold tracking-[-0.02em] shrink-0">
-                Rim<span className="text-sky-300">AI</span>
+                Rim<span className="text-teal-300">AI</span>
               </span>
             )}
             {activeThread.messages.length > 0 && (
-              <span className="hidden sm:inline-block truncate text-xs font-medium text-sky-100/70">
+              <span className="hidden sm:inline-block truncate text-xs font-medium text-teal-100/70">
                 {activeThread.title}
               </span>
             )}
@@ -1558,7 +1558,7 @@ export function GeminiChatWorkspace({
               type="button"
               onClick={() => setActiveModal('extension')}
               title="RimAI Chrome / Edge / Brave eklentisini ekle"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-sky-300/28 bg-sky-400/12 px-3 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 hover:border-cyan-300/45 transition-all"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-teal-300/28 bg-teal-400/12 px-3 py-1.5 text-[11px] font-semibold text-teal-100 hover:bg-teal-400/22 hover:border-cyan-300/45 transition-all"
             >
               <Puzzle className="h-3.5 w-3.5 text-cyan-300" />
               <span>Eklentiyi Ekle</span>
@@ -1569,7 +1569,7 @@ export function GeminiChatWorkspace({
               type="button"
               onClick={handleInstallPwaClick}
               title="RimAI uygulamasını ana ekrana kur (PWA)"
-              className="inline-flex md:hidden items-center gap-1.5 rounded-full border border-sky-300/28 bg-sky-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/22 transition-all"
+              className="inline-flex md:hidden items-center gap-1.5 rounded-full border border-teal-300/28 bg-teal-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-teal-100 hover:bg-teal-400/22 transition-all"
             >
               <Smartphone className="h-3.5 w-3.5 text-cyan-300" />
               <span>Uygulamayı Kur</span>
@@ -1584,7 +1584,7 @@ export function GeminiChatWorkspace({
               className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all ${
                 liveVoiceMode
                   ? 'border-emerald-300/65 bg-emerald-500/25 text-emerald-100 shadow-[0_0_16px_rgba(16,185,129,0.45)] animate-pulse'
-                  : 'border-white/14 bg-white/[0.06] text-sky-100/85 hover:bg-sky-400/18 hover:border-cyan-300/40 hover:text-white'
+                  : 'border-white/14 bg-white/[0.06] text-teal-100/85 hover:bg-teal-400/18 hover:border-cyan-300/40 hover:text-white'
               }`}
             >
               <Headphones className="h-4 w-4" />
@@ -1596,7 +1596,7 @@ export function GeminiChatWorkspace({
                 onClick={handleExportThread}
                 title="Sohbeti Markdown (.md) olarak indir"
                 aria-label="Sohbeti dışa aktar"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-sky-100/80 hover:bg-white/12 hover:text-white transition-all"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-white/[0.05] text-teal-100/80 hover:bg-white/12 hover:text-white transition-all"
               >
                 <Download className="h-4 w-4" />
               </button>
@@ -1612,17 +1612,17 @@ export function GeminiChatWorkspace({
           {activeThread.messages.length === 0 ? (
             <div className="flex-1 md:flex-none px-4 pb-6 md:pb-7 flex flex-col items-center justify-center text-center gap-4 animate-msg-enter">
               <div className="relative">
-                <div className="absolute -inset-4 rounded-full bg-sky-500/30 blur-2xl" />
-                <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(56,189,248,0.65)]" />
+                <div className="absolute -inset-4 rounded-full bg-teal-500/30 blur-2xl" />
+                <RimAILogo className="relative h-16 w-16 drop-shadow-[0_0_26px_rgba(45,212,191,0.65)]" />
               </div>
               <div>
                 <h1 className="text-2xl md:text-4xl font-extrabold tracking-[-0.03em] text-white">
                   {getTurkishGreeting(user?.name)}, ben{' '}
-                  <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-cyan-300 via-teal-400 to-teal-500 bg-clip-text text-transparent">
                     RimAI
                   </span>
                 </h1>
-                <p className="mt-2 text-sm text-sky-100/60">
+                <p className="mt-2 text-sm text-teal-100/60">
                   Nasıl yardımcı olayım?
                 </p>
               </div>
@@ -1636,14 +1636,14 @@ export function GeminiChatWorkspace({
                     className={`animate-msg-enter flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     {msg.role === 'assistant' && (
-                      <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.4)]" />
+                      <RimAILogo className="h-8 w-8 shrink-0 mt-0.5 drop-shadow-[0_0_10px_rgba(45,212,191,0.4)]" />
                     )}
                     <div className={`max-w-[86%] flex flex-col gap-1.5 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
                       <div
                         className={`w-full rounded-2xl px-4 py-3 ${
                           msg.role === 'user'
-                            ? 'bg-gradient-to-br from-sky-500/45 to-blue-600/45 border border-sky-300/45 text-white text-sm leading-relaxed whitespace-pre-wrap shadow-[0_6px_24px_rgba(14,165,233,0.22)]'
-                            : 'bg-sky-950/45 border border-sky-300/22 text-white/95'
+                            ? 'bg-gradient-to-br from-teal-500/45 to-cyan-600/45 border border-teal-300/45 text-white text-sm leading-relaxed whitespace-pre-wrap shadow-[0_6px_24px_rgba(20,184,166,0.22)]'
+                            : 'bg-teal-950/45 border border-teal-300/22 text-white/95'
                         }`}
                       >
                         {msg.attachmentPreviewUrl && (
@@ -1654,7 +1654,7 @@ export function GeminiChatWorkspace({
                           />
                         )}
                         {msg.attachmentName && !msg.attachmentPreviewUrl && (
-                          <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-sky-100">
+                          <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-teal-100">
                             {msg.attachmentType === 'zip' ? (
                               <FileArchive className="h-3.5 w-3.5 text-amber-300" />
                             ) : (
@@ -1682,7 +1682,7 @@ export function GeminiChatWorkspace({
                                 )}
                             </div>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-sky-200/80">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-teal-200/80">
                               <span>RimAI yazıyor</span>
                               <span className="animate-typing-cursor inline-block h-3.5 w-1.5 rounded-sm bg-cyan-300" />
                             </span>
@@ -1695,21 +1695,21 @@ export function GeminiChatWorkspace({
                             <img
                               src={msg.generatedImageUrl}
                               alt="RimAI tarafından üretilen görsel"
-                              className="w-full max-w-md rounded-2xl border border-sky-300/30 bg-black/30 object-cover shadow-lg"
+                              className="w-full max-w-md rounded-2xl border border-teal-300/30 bg-black/30 object-cover shadow-lg"
                             />
                             <a
                               href={msg.generatedImageUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               download="rimai-gorsel.png"
-                              className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-sky-300/35 bg-sky-400/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-400/30"
+                              className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-teal-300/35 bg-teal-400/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-400/30"
                             >
                               <Download className="h-3.5 w-3.5" />
                               Görseli Aç / İndir
                             </a>
                           </div>
                         )}
-                        <div className="mt-1.5 text-[10px] text-sky-200/50 text-right">
+                        <div className="mt-1.5 text-[10px] text-teal-200/50 text-right">
                           {msg.timestamp}
                         </div>
                       </div>
@@ -1719,7 +1719,7 @@ export function GeminiChatWorkspace({
                           <button
                             type="button"
                             onClick={() => handleCopyMessage(msg)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-teal-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
                           >
                             {copiedMsgId === msg.id ? (
                               <>
@@ -1737,7 +1737,7 @@ export function GeminiChatWorkspace({
                             type="button"
                             onClick={() => handleRegenerate(msg.id)}
                             disabled={isSending}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-teal-200/65 hover:bg-white/[0.08] hover:text-white transition-colors disabled:opacity-40"
                           >
                             <RotateCcw className="h-3 w-3" />
                             <span>Yeniden Üret</span>
@@ -1745,7 +1745,7 @@ export function GeminiChatWorkspace({
                           <button
                             type="button"
                             onClick={() => handleSpeakMessage(msg)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-sky-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-teal-200/65 hover:bg-white/[0.08] hover:text-white transition-colors"
                           >
                             {speakingMsgId === msg.id ? (
                               <>
@@ -1768,7 +1768,7 @@ export function GeminiChatWorkspace({
                 {isSending && activeThread.messages[activeThread.messages.length - 1]?.role !== 'assistant' && (
                   <div className="flex items-center gap-3">
                     <RimAILogo className="h-8 w-8 shrink-0 animate-pulse" />
-                    <div className="rounded-2xl border border-sky-300/25 bg-sky-950/40 px-4 py-3 text-xs text-sky-200/80">
+                    <div className="rounded-2xl border border-teal-300/25 bg-teal-950/40 px-4 py-3 text-xs text-teal-200/80">
                       RimAI hazırlıyor...
                     </div>
                   </div>
@@ -1813,12 +1813,12 @@ export function GeminiChatWorkspace({
                   </div>
                 )}
                 {isParsingFile && (
-                  <div className="inline-flex items-center gap-2 rounded-2xl border border-sky-300/30 bg-sky-950/60 px-3 py-1.5 text-xs text-sky-100">
+                  <div className="inline-flex items-center gap-2 rounded-2xl border border-teal-300/30 bg-teal-950/60 px-3 py-1.5 text-xs text-teal-100">
                     Dosya okunuyor...
                   </div>
                 )}
                 {attachment && (
-                  <div className="inline-flex items-center gap-2 rounded-2xl border border-sky-300/35 bg-sky-950/75 px-3 py-1.5 text-xs text-white">
+                  <div className="inline-flex items-center gap-2 rounded-2xl border border-teal-300/35 bg-teal-950/75 px-3 py-1.5 text-xs text-white">
                     {attachment.imageDataUrl ? (
                       <img
                         src={attachment.imageDataUrl}
@@ -1832,7 +1832,7 @@ export function GeminiChatWorkspace({
                     )}
                     <div className="min-w-0">
                       <div className="max-w-[200px] truncate font-semibold">{attachment.name}</div>
-                      <div className="text-[10px] text-sky-200/65">{attachment.summaryInfo}</div>
+                      <div className="text-[10px] text-teal-200/65">{attachment.summaryInfo}</div>
                     </div>
                     <button
                       type="button"
@@ -1893,15 +1893,15 @@ export function GeminiChatWorkspace({
                   ✦
                 </span>
                 <span
-                  className="animate-sparkle-float absolute top-1/2 -left-1.5 h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.95)]"
+                  className="animate-sparkle-float absolute top-1/2 -left-1.5 h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(45,212,191,0.95)]"
                   style={{ '--spark-dur': '3.4s', '--spark-delay': '0.4s' } as React.CSSProperties}
                 />
                 <span
-                  className="animate-sparkle-float-alt absolute top-1/3 -right-1.5 h-2 w-2 rounded-full bg-sky-200 shadow-[0_0_12px_rgba(186,230,253,0.95)]"
+                  className="animate-sparkle-float-alt absolute top-1/3 -right-1.5 h-2 w-2 rounded-full bg-teal-200 shadow-[0_0_12px_rgba(186,230,253,0.95)]"
                   style={{ '--spark-dur': '4.3s', '--spark-delay': '1.4s' } as React.CSSProperties}
                 />
                 <span
-                  className="animate-sparkle-float absolute -bottom-1.5 left-[26%] text-[10px] text-sky-300 drop-shadow-[0_0_8px_rgba(56,189,248,0.9)]"
+                  className="animate-sparkle-float absolute -bottom-1.5 left-[26%] text-[10px] text-teal-300 drop-shadow-[0_0_8px_rgba(45,212,191,0.9)]"
                   style={{ '--spark-dur': '5.0s', '--spark-delay': '1.8s' } as React.CSSProperties}
                 >
                   ✦
@@ -1923,10 +1923,10 @@ export function GeminiChatWorkspace({
                 }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
-                className={`relative flex w-full items-center gap-2 rounded-[26px] sm:rounded-3xl border px-3.5 py-2.5 sm:px-3 sm:py-2 min-h-[58px] sm:min-h-0 shadow-[0_12px_40px_rgba(14,165,233,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all ${
+                className={`relative flex w-full items-center gap-2 rounded-[26px] sm:rounded-3xl border px-3.5 py-2.5 sm:px-3 sm:py-2 min-h-[58px] sm:min-h-0 shadow-[0_12px_40px_rgba(20,184,166,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all ${
                   isDragOver
-                    ? 'border-cyan-300 bg-sky-900/75 shadow-[0_0_28px_rgba(56,189,248,0.45)]'
-                    : 'border-sky-200/18 bg-[#081224]/94 focus-within:border-cyan-200/65'
+                    ? 'border-cyan-300 bg-teal-900/75 shadow-[0_0_28px_rgba(45,212,191,0.45)]'
+                    : 'border-teal-200/18 bg-[#04151e]/94 focus-within:border-cyan-200/65'
                 }`}
               >
               <input
@@ -1947,8 +1947,8 @@ export function GeminiChatWorkspace({
                   aria-expanded={plusMenuOpen}
                   className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all ${
                     plusMenuOpen || imageGenMode || webSearchMode
-                      ? 'border-cyan-300/60 bg-sky-400/25 text-white rotate-45'
-                      : 'border-white/15 bg-white/[0.06] text-sky-200 hover:bg-white/15 hover:text-white'
+                      ? 'border-cyan-300/60 bg-teal-400/25 text-white rotate-45'
+                      : 'border-white/15 bg-white/[0.06] text-teal-200 hover:bg-white/15 hover:text-white'
                   }`}
                 >
                   <Plus className="h-4 w-4" />
@@ -1961,7 +1961,7 @@ export function GeminiChatWorkspace({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.94 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                      className="absolute bottom-12 left-0 z-50 w-64 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1"
+                      className="absolute bottom-12 left-0 z-50 w-64 rounded-2xl border border-teal-300/30 bg-[#041620]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.65)] backdrop-blur-xl flex flex-col gap-1"
                     >
                     <button
                       type="button"
@@ -1969,12 +1969,12 @@ export function GeminiChatWorkspace({
                         setPlusMenuOpen(false);
                         fileInputRef.current?.click();
                       }}
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-sky-400/18 transition-colors"
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-teal-400/18 transition-colors"
                     >
                       <Paperclip className="h-4 w-4 text-cyan-300 shrink-0" />
                       <div>
                         <div className="font-semibold">Dosya, Görsel veya Video</div>
-                        <div className="text-[10px] text-sky-200/55">Fotoğraf, MP4, PDF, ZIP, Kod</div>
+                        <div className="text-[10px] text-teal-200/55">Fotoğraf, MP4, PDF, ZIP, Kod</div>
                       </div>
                     </button>
 
@@ -1991,7 +1991,7 @@ export function GeminiChatWorkspace({
                         <div className="font-semibold">
                           {webSearchMode ? 'İnternet Aramasını Kapat' : 'Canlı İnternette Ara'}
                         </div>
-                        <div className="text-[10px] text-sky-200/55">Güncel haber, döviz, bilgi</div>
+                        <div className="text-[10px] text-teal-200/55">Güncel haber, döviz, bilgi</div>
                       </div>
                     </button>
 
@@ -2009,7 +2009,7 @@ export function GeminiChatWorkspace({
                         <div className="font-semibold">
                           {imageGenMode ? 'Görsel Modunu Kapat' : 'Görsel Üret'}
                         </div>
-                        <div className="text-[10px] text-sky-200/55">Yazıdan ücretsiz AI görsel</div>
+                        <div className="text-[10px] text-teal-200/55">Yazıdan ücretsiz AI görsel</div>
                       </div>
                     </button>
 
@@ -2020,12 +2020,12 @@ export function GeminiChatWorkspace({
                           setPlusMenuOpen(false);
                           handleCaptureScreen();
                         }}
-                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-sky-400/18 transition-colors"
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-white/90 hover:bg-teal-400/18 transition-colors"
                       >
-                        <Monitor className="h-4 w-4 text-sky-300 shrink-0" />
+                        <Monitor className="h-4 w-4 text-teal-300 shrink-0" />
                         <div>
                           <div className="font-semibold">Ekranı Yakala & Göster</div>
-                          <div className="text-[10px] text-sky-200/55">Açık pencereyi RimAI'ye göster</div>
+                          <div className="text-[10px] text-teal-200/55">Açık pencereyi RimAI'ye göster</div>
                         </div>
                       </button>
                     )}
@@ -2051,7 +2051,7 @@ export function GeminiChatWorkspace({
                     ? 'Üretmek istediğin görseli tarif et...'
                     : "RimAI'ye sor..."
                 }
-                className="flex-1 resize-none bg-transparent py-1.5 text-[15px] sm:text-sm text-white placeholder:text-sky-200/45 focus:outline-none max-h-[150px]"
+                className="flex-1 resize-none bg-transparent py-1.5 text-[15px] sm:text-sm text-white placeholder:text-teal-200/45 focus:outline-none max-h-[150px]"
               />
               {/* RimAI Model Picker (Rim Spark / Rim Nova / Rim Apex) — Clean Text Only */}
               <div ref={modelMenuRef} className="relative shrink-0">
@@ -2060,11 +2060,11 @@ export function GeminiChatWorkspace({
                   onClick={() => setModelMenuOpen((prev) => !prev)}
                   title={`Aktif model: ${activeRimModel.name}`}
                   aria-expanded={modelMenuOpen}
-                  className="inline-flex h-9 items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/10 px-3 text-xs font-semibold text-sky-100 hover:bg-sky-400/20 hover:border-cyan-300/45 transition-all"
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-teal-300/25 bg-teal-400/10 px-3 text-xs font-semibold text-teal-100 hover:bg-teal-400/20 hover:border-cyan-300/45 transition-all"
                 >
                   <span className="hidden sm:inline">{activeRimModel.name}</span>
                   <span className="sm:hidden">{activeRimModel.shortName}</span>
-                  <ChevronDown className={`h-3 w-3 text-sky-200/70 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`h-3 w-3 text-teal-200/70 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 <AnimatePresence>
@@ -2074,9 +2074,9 @@ export function GeminiChatWorkspace({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.94 }}
                       transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                      className="absolute bottom-12 right-0 z-50 w-56 rounded-2xl border border-sky-300/30 bg-[#081326]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.7)] backdrop-blur-xl flex flex-col gap-1"
+                      className="absolute bottom-12 right-0 z-50 w-56 rounded-2xl border border-teal-300/30 bg-[#041620]/95 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.7)] backdrop-blur-xl flex flex-col gap-1"
                     >
-                      <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-sky-200/50">
+                      <div className="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-200/50">
                         RimAI Model Seçimi
                       </div>
                       {RIM_MODELS.map((m) => {
@@ -2091,13 +2091,13 @@ export function GeminiChatWorkspace({
                             }}
                             className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-all ${
                               selected
-                                ? 'bg-sky-400/22 border border-cyan-300/40 text-white'
+                                ? 'bg-teal-400/22 border border-cyan-300/40 text-white'
                                 : 'border border-transparent text-white/85 hover:bg-white/[0.07]'
                             }`}
                           >
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-bold leading-tight">{m.name}</div>
-                              <div className="text-[10px] text-sky-200/60 truncate">{m.tagline}</div>
+                              <div className="text-[10px] text-teal-200/60 truncate">{m.tagline}</div>
                             </div>
                             {selected && <Check className="h-3.5 w-3.5 text-cyan-300 shrink-0" />}
                           </button>
@@ -2117,7 +2117,7 @@ export function GeminiChatWorkspace({
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all ${
                     isListening
                       ? 'border-rose-300/60 bg-rose-500/30 text-rose-100 animate-pulse'
-                      : 'border-white/12 bg-white/[0.06] text-sky-200/80 hover:bg-white/15 hover:text-white'
+                      : 'border-white/12 bg-white/[0.06] text-teal-200/80 hover:bg-white/15 hover:text-white'
                   }`}
                 >
                   {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -2138,7 +2138,7 @@ export function GeminiChatWorkspace({
                   type="submit"
                   disabled={(!input.trim() && !attachment) || isParsingFile}
                   aria-label="Gönder"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(56,189,248,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-teal-500 text-slate-950 shadow-[0_0_18px_rgba(45,212,191,0.5)] transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Send className="h-4 w-4" />
                 </button>
@@ -2158,7 +2158,7 @@ export function GeminiChatWorkspace({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#040915]/92 backdrop-blur-2xl p-6"
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#020d14]/92 backdrop-blur-2xl p-6"
           >
             <motion.div
               initial={{ scale: 0.9, y: 16 }}
@@ -2168,8 +2168,8 @@ export function GeminiChatWorkspace({
               className="flex flex-col items-center gap-8 text-center"
             >
             <div className="relative flex h-44 w-44 items-center justify-center">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-400 via-sky-500 to-blue-600 opacity-30 blur-2xl animate-pulse" />
-              <div className="animate-orb-breathe relative flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/40 via-sky-500/45 to-blue-700/60 border border-cyan-200/50">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-400 via-teal-500 to-cyan-600 opacity-30 blur-2xl animate-pulse" />
+              <div className="animate-orb-breathe relative flex h-36 w-36 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/40 via-teal-500/45 to-blue-700/60 border border-cyan-200/50">
                 <RimAILogo className="h-16 w-16 drop-shadow-[0_0_24px_rgba(103,232,249,0.85)]" />
               </div>
             </div>
@@ -2182,7 +2182,7 @@ export function GeminiChatWorkspace({
                     ? 'RimAI düşünüyor...'
                     : 'RimAI Canlı Ses'}
               </div>
-              <p className="mt-1.5 text-xs text-sky-200/65">
+              <p className="mt-1.5 text-xs text-teal-200/65">
                 Doğal şekilde konuş — RimAI sesli yanıtlayıp seni tekrar dinleyecek.
               </p>
             </div>
@@ -2191,7 +2191,7 @@ export function GeminiChatWorkspace({
               <button
                 type="button"
                 onClick={startLiveListening}
-                className="inline-flex items-center gap-2 rounded-full border border-cyan-300/45 bg-sky-400/20 px-5 py-2.5 text-xs font-semibold text-white hover:bg-sky-400/30"
+                className="inline-flex items-center gap-2 rounded-full border border-cyan-300/45 bg-teal-400/20 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-400/30"
               >
                 <Mic className="h-4 w-4 text-cyan-300" />
                 Tekrar Dinle
@@ -2227,7 +2227,7 @@ export function GeminiChatWorkspace({
               exit={{ opacity: 0, scale: 0.94, y: 14 }}
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl"
+              className="w-full max-w-md rounded-3xl border border-teal-300/25 bg-[#04151e] p-5 text-white shadow-2xl"
             >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h2 className="text-sm font-bold">RimAI Profil & Hesap</h2>
@@ -2243,13 +2243,13 @@ export function GeminiChatWorkspace({
             <div className="mt-4">
               {user ? (
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center gap-3 rounded-2xl border border-sky-300/25 bg-sky-500/10 p-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 text-base font-bold text-slate-950">
+                  <div className="flex items-center gap-3 rounded-2xl border border-teal-300/25 bg-teal-500/10 p-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-teal-500 text-base font-bold text-slate-950">
                       {user.name.slice(0, 1).toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <div className="truncate text-sm font-bold text-white">{user.name}</div>
-                      <div className="truncate text-xs text-sky-200/75">{user.email}</div>
+                      <div className="truncate text-xs text-teal-200/75">{user.email}</div>
                       {isAdmin && (
                         <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-400/20 border border-emerald-300/35 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
                           <ShieldCheck className="h-3 w-3" />
@@ -2259,7 +2259,7 @@ export function GeminiChatWorkspace({
                     </div>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 flex flex-col gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] text-sky-200/85">
+                    <div className="flex items-center gap-1.5 text-[11px] text-teal-200/85">
                       <Cloud className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
                       <span>
                         {cloudStatus === 'error'
@@ -2286,7 +2286,7 @@ export function GeminiChatWorkspace({
                           setCloudError(res.error || 'Eşitleme başarısız');
                         }
                       }}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-sky-300/30 bg-sky-400/15 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-400/25 transition-colors"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-teal-300/30 bg-teal-400/15 py-1.5 text-[11px] font-semibold text-teal-100 hover:bg-teal-400/25 transition-colors"
                     >
                       <RotateCcw className="h-3 w-3" />
                       <span>Şimdi Buluta Eşitle</span>
@@ -2307,7 +2307,7 @@ export function GeminiChatWorkspace({
                     type="button"
                     disabled={authBusy}
                     onClick={handleGoogleSignIn}
-                    className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-white text-slate-900 py-2.5 text-xs font-bold shadow-md hover:bg-sky-50 transition-all disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-white text-slate-900 py-2.5 text-xs font-bold shadow-md hover:bg-teal-50 transition-all disabled:opacity-50"
                   >
                     <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                       <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
@@ -2333,7 +2333,7 @@ export function GeminiChatWorkspace({
                       }}
                       className={`rounded-full py-1.5 text-xs font-semibold transition-all ${
                         authTab === 'login'
-                          ? 'bg-sky-400/25 text-white border border-sky-300/35'
+                          ? 'bg-teal-400/25 text-white border border-teal-300/35'
                           : 'text-white/60 hover:text-white'
                       }`}
                     >
@@ -2347,7 +2347,7 @@ export function GeminiChatWorkspace({
                       }}
                       className={`rounded-full py-1.5 text-xs font-semibold transition-all ${
                         authTab === 'register'
-                          ? 'bg-sky-400/25 text-white border border-sky-300/35'
+                          ? 'bg-teal-400/25 text-white border border-teal-300/35'
                           : 'text-white/60 hover:text-white'
                       }`}
                     >
@@ -2363,7 +2363,7 @@ export function GeminiChatWorkspace({
                         value={nameDraft}
                         onChange={(e) => setNameDraft(e.target.value)}
                         placeholder="Ad Soyad"
-                        className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/60 focus:outline-none"
+                        className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-teal-300/60 focus:outline-none"
                       />
                     )}
                     <input
@@ -2372,7 +2372,7 @@ export function GeminiChatWorkspace({
                       value={emailDraft}
                       onChange={(e) => setEmailDraft(e.target.value)}
                       placeholder="E-posta adresin"
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/60 focus:outline-none"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-teal-300/60 focus:outline-none"
                     />
                     <input
                       type="password"
@@ -2381,13 +2381,13 @@ export function GeminiChatWorkspace({
                       value={passwordDraft}
                       onChange={(e) => setPasswordDraft(e.target.value)}
                       placeholder="Şifre (en az 6 karakter)"
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-sky-300/60 focus:outline-none"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-teal-300/60 focus:outline-none"
                     />
                     {authError && <p className="text-[11px] text-rose-300">{authError}</p>}
                     <button
                       type="submit"
                       disabled={authBusy}
-                      className="mt-1 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 py-2.5 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
+                      className="mt-1 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-teal-500 py-2.5 text-xs font-bold text-slate-950 hover:brightness-110 disabled:opacity-50"
                     >
                       {authBusy
                         ? 'İşleniyor...'
@@ -2421,11 +2421,11 @@ export function GeminiChatWorkspace({
               exit={{ opacity: 0, scale: 0.94, y: 14 }}
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-sky-300/25 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4"
+              className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-teal-300/25 bg-[#04151e] p-5 text-white shadow-2xl flex flex-col gap-4"
             >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-sky-300" />
+                <Sliders className="h-4 w-4 text-teal-300" />
                 <h2 className="text-sm font-bold">RimAI Özelleştirme & Güçlendirme</h2>
               </div>
               <button
@@ -2437,7 +2437,7 @@ export function GeminiChatWorkspace({
               </button>
             </div>
 
-            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2.5">
+            <section className="rounded-2xl border border-teal-300/20 bg-teal-950/35 p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-white">
                 <Zap className="h-3.5 w-3.5 text-cyan-300" />
                 <span>Güçlendirme Modu</span>
@@ -2450,18 +2450,18 @@ export function GeminiChatWorkspace({
                     onClick={() => updateCustomization({ powerMode: m.id })}
                     className={`rounded-xl border p-2.5 text-left transition-all ${
                       customization.powerMode === m.id
-                        ? 'border-cyan-300/60 bg-sky-400/25 text-white'
+                        ? 'border-cyan-300/60 bg-teal-400/25 text-white'
                         : 'border-white/10 bg-white/[0.03] text-white/70 hover:bg-white/[0.08]'
                     }`}
                   >
                     <div className="text-xs font-bold">{m.name}</div>
-                    <div className="text-[10px] text-sky-200/65">{m.tagline}</div>
+                    <div className="text-[10px] text-teal-200/65">{m.tagline}</div>
                   </button>
                 ))}
               </div>
             </section>
 
-            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2.5">
+            <section className="rounded-2xl border border-teal-300/20 bg-teal-950/35 p-3.5 flex flex-col gap-2.5">
               <div className="text-xs font-bold text-white">Konuşma Üslubu</div>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -2479,7 +2479,7 @@ export function GeminiChatWorkspace({
                     onClick={() => updateCustomization({ tone: t.id })}
                     className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
                       customization.tone === t.id
-                        ? 'border-cyan-300/60 bg-sky-400/25 text-white'
+                        ? 'border-cyan-300/60 bg-teal-400/25 text-white'
                         : 'border-white/12 bg-white/[0.04] text-white/70 hover:bg-white/[0.09]'
                     }`}
                   >
@@ -2489,7 +2489,7 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-2">
+            <section className="rounded-2xl border border-teal-300/20 bg-teal-950/35 p-3.5 flex flex-col gap-2">
               <div className="text-xs font-bold text-white">Yanıt Uzunluğu</div>
               <div className="grid grid-cols-3 gap-2">
                 {(
@@ -2505,7 +2505,7 @@ export function GeminiChatWorkspace({
                     onClick={() => updateCustomization({ verbosity: v.id })}
                     className={`rounded-xl border py-2 text-xs font-semibold transition-all ${
                       customization.verbosity === v.id
-                        ? 'border-cyan-300/60 bg-sky-400/25 text-white'
+                        ? 'border-cyan-300/60 bg-teal-400/25 text-white'
                         : 'border-white/10 bg-white/[0.04] text-white/70 hover:bg-white/[0.08]'
                     }`}
                   >
@@ -2515,13 +2515,13 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-3">
+            <section className="rounded-2xl border border-teal-300/20 bg-teal-950/35 p-3.5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Mic className="h-4 w-4 text-cyan-300" />
                   <div>
                     <div className="text-xs font-bold text-white">Sohbet Mikrofon Butonu</div>
-                    <div className="text-[10px] text-sky-200/60">
+                    <div className="text-[10px] text-teal-200/60">
                       Sohbet çubuğunda sesle yazma mikrofonunu göster.
                     </div>
                   </div>
@@ -2542,13 +2542,13 @@ export function GeminiChatWorkspace({
               </div>
             </section>
 
-            <section className="rounded-2xl border border-sky-300/20 bg-sky-950/35 p-3.5 flex flex-col gap-3">
+            <section className="rounded-2xl border border-teal-300/20 bg-teal-950/35 p-3.5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Brain className="h-4 w-4 text-cyan-300" />
                   <div>
                     <div className="text-xs font-bold text-white">Kişisel Hafıza ({memories.length})</div>
-                    <div className="text-[10px] text-sky-200/60">
+                    <div className="text-[10px] text-teal-200/60">
                       RimAI tercihlerini hatırlayıp sana özel yanıt versin.
                     </div>
                   </div>
@@ -2591,13 +2591,13 @@ export function GeminiChatWorkspace({
                     updateCustomization({ customInstruction: e.target.value })
                   }
                   placeholder="Örn: Cevapları her zaman maddeler halinde ve kısa örneklerle ver..."
-                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-sky-300/60 focus:outline-none"
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder:text-white/35 focus:border-teal-300/60 focus:outline-none"
                 />
               </div>
             </section>
 
             {Boolean(getRimAIHost()) && (
-              <section className="rounded-2xl border border-sky-300/30 bg-sky-400/10 p-3.5 flex flex-col gap-2">
+              <section className="rounded-2xl border border-teal-300/30 bg-teal-400/10 p-3.5 flex flex-col gap-2">
                 <div className="text-xs font-semibold text-white">Android Sistem Kenar Çubuğu</div>
                 <button
                   type="button"
@@ -2605,12 +2605,12 @@ export function GeminiChatWorkspace({
                   className={`w-full rounded-xl py-2.5 text-xs font-semibold ${
                     overlayRunning
                       ? 'border border-rose-300/35 bg-rose-500/25 text-rose-100'
-                      : 'border border-sky-300/45 bg-sky-400/25 text-white'
+                      : 'border border-teal-300/45 bg-teal-400/25 text-white'
                   }`}
                 >
                   {overlayRunning ? 'Sistem Kenar Çubuğunu Durdur' : 'Sistem Kenar Çubuğunu Başlat'}
                 </button>
-                {overlayNotice && <p className="text-[11px] text-sky-200">{overlayNotice}</p>}
+                {overlayNotice && <p className="text-[11px] text-teal-200">{overlayNotice}</p>}
               </section>
             )}
 
@@ -2623,7 +2623,7 @@ export function GeminiChatWorkspace({
                   type="text"
                   value={config.endpointUrl}
                   onChange={(e) => setConfig((c) => ({ ...c, endpointUrl: e.target.value }))}
-                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white focus:border-sky-300/50 focus:outline-none"
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white focus:border-teal-300/50 focus:outline-none"
                 />
                 <button
                   type="button"
@@ -2665,7 +2665,7 @@ export function GeminiChatWorkspace({
               exit={{ opacity: 0, scale: 0.94, y: 14 }}
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-sky-300/28 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4"
+              className="w-full max-w-md rounded-3xl border border-teal-300/28 bg-[#04151e] p-5 text-white shadow-2xl flex flex-col gap-4"
             >
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2">
@@ -2681,20 +2681,20 @@ export function GeminiChatWorkspace({
                 </button>
               </div>
 
-              <p className="text-xs leading-relaxed text-sky-100/80">
+              <p className="text-xs leading-relaxed text-teal-100/80">
                 RimAI&apos;yi tüm web sitelerinin üzerinde (YouTube, haber siteleri, sosyal medya) cam yan panel olarak kullanmak için Chrome, Edge veya Brave&apos;e tek adımda ekle.
               </p>
 
               <a
                 href="/rimai-extension.zip"
                 download="rimai-extension.zip"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 py-2.5 text-xs font-bold text-slate-950 shadow-[0_6px_22px_rgba(56,189,248,0.4)] hover:brightness-110 transition-all"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-500 py-2.5 text-xs font-bold text-slate-950 shadow-[0_6px_22px_rgba(45,212,191,0.4)] hover:brightness-110 transition-all"
               >
                 <Download className="h-4 w-4" />
                 <span>RimAI Eklentisini İndir (.zip)</span>
               </a>
 
-              <div className="rounded-2xl border border-sky-300/18 bg-sky-950/35 p-3.5 text-[11px] text-sky-100/80 flex flex-col gap-2">
+              <div className="rounded-2xl border border-teal-300/18 bg-teal-950/35 p-3.5 text-[11px] text-teal-100/80 flex flex-col gap-2">
                 <div className="font-bold text-white">30 Saniyede Kurulum:</div>
                 <div>1. İndirdiğin <span className="font-mono text-cyan-200">rimai-extension.zip</span> dosyasını bir klasöre çıkar.</div>
                 <div>2. Tarayıcıda <span className="font-mono text-cyan-200">chrome://extensions</span> (veya <span className="font-mono text-cyan-200">edge://extensions</span>) adresini aç.</div>
@@ -2722,7 +2722,7 @@ export function GeminiChatWorkspace({
               exit={{ opacity: 0, scale: 0.94, y: 14 }}
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-3xl border border-sky-300/28 bg-[#081224] p-5 text-white shadow-2xl flex flex-col gap-4"
+              className="w-full max-w-sm rounded-3xl border border-teal-300/28 bg-[#04151e] p-5 text-white shadow-2xl flex flex-col gap-4"
             >
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2">
@@ -2738,11 +2738,11 @@ export function GeminiChatWorkspace({
                 </button>
               </div>
 
-              <p className="text-xs leading-relaxed text-sky-100/80">
+              <p className="text-xs leading-relaxed text-teal-100/80">
                 RimAI&apos;yi telefonunun ana ekranına tam ekran uygulama olarak ekleyip tek dokunuşla açabilirsin.
               </p>
 
-              <div className="rounded-2xl border border-sky-300/18 bg-sky-950/35 p-3.5 text-[11px] text-sky-100/85 flex flex-col gap-2.5">
+              <div className="rounded-2xl border border-teal-300/18 bg-teal-950/35 p-3.5 text-[11px] text-teal-100/85 flex flex-col gap-2.5">
                 <div>
                   <div className="font-bold text-cyan-200">Android (Chrome / Edge):</div>
                   <div>Sağ üstteki <strong>⋮</strong> menüsüne dokun → <strong>Uygulamayı yükle</strong> veya <strong>Ana ekrana ekle</strong> seç.</div>
