@@ -2387,24 +2387,24 @@ export function GeminiChatWorkspace({
         )}
       </AnimatePresence>
 
-      {/* REAL AUTH PROFILE MODAL (Spring Animated) */}
+      {/* REAL AUTH PROFILE PANEL — Gemini-Style Left-Anchored Floating Popover */}
       <AnimatePresence>
         {activeModal === 'profile' && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16 }}
             onClick={() => setActiveModal('none')}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end justify-start p-3 pb-16 sm:p-4 sm:pb-16 bg-black/45 backdrop-blur-[2px]"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 18 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 14 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              initial={{ opacity: 0, x: -18, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -14, y: 14, scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl border border-sky-300/25 bg-[#070e1d] p-5 text-white shadow-2xl"
+              className="no-scrollbar w-[86vw] max-w-[356px] max-h-[82dvh] overflow-y-auto rounded-[28px] border border-sky-300/20 bg-[#081122]/94 backdrop-blur-2xl p-5 text-white shadow-[0_24px_64px_rgba(0,0,0,0.72)]"
             >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <h2 className="text-sm font-bold">RimAI Profil & Hesap</h2>
@@ -2581,24 +2581,24 @@ export function GeminiChatWorkspace({
         )}
       </AnimatePresence>
 
-      {/* RIMAI CUSTOMIZATION & POWER SETTINGS MODAL (Spring Animated) */}
+      {/* RIMAI CUSTOMIZATION & POWER SETTINGS — Gemini-Style Left-Anchored Floating Popover */}
       <AnimatePresence>
         {activeModal === 'settings' && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.16 }}
             onClick={() => setActiveModal('none')}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end justify-start p-3 pb-16 sm:p-4 sm:pb-16 bg-black/45 backdrop-blur-[2px]"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 18 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 14 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              initial={{ opacity: 0, x: -18, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -14, y: 14, scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[86dvh] overflow-y-auto rounded-3xl border border-sky-300/25 bg-[#070e1d] p-5 text-white shadow-2xl flex flex-col gap-4"
+              className="no-scrollbar w-[86vw] max-w-[380px] max-h-[82dvh] overflow-y-auto rounded-[28px] border border-sky-300/20 bg-[#081122]/94 backdrop-blur-2xl p-4 sm:p-5 text-white shadow-[0_24px_64px_rgba(0,0,0,0.72)] flex flex-col gap-3.5"
             >
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
               <div className="flex items-center gap-2">
