@@ -1,189 +1,136 @@
-import type { CSSProperties } from 'react';
-
-interface YakamozMote {
-  x: number;
-  size: number;
-  dur: string;
-  delay: string;
-  driftX: string;
-  tone: 'sapphire' | 'ice' | 'cyan';
-}
-
-const YAKAMOZ_MOTES: YakamozMote[] = [
-  { x: 5, size: 3.5, dur: '14s', delay: '-2s', driftX: '22px', tone: 'sapphire' },
-  { x: 11, size: 2.5, dur: '11s', delay: '-6s', driftX: '-16px', tone: 'ice' },
-  { x: 18, size: 4, dur: '17s', delay: '-9s', driftX: '18px', tone: 'cyan' },
-  { x: 24, size: 3, dur: '13s', delay: '-3s', driftX: '-20px', tone: 'sapphire' },
-  { x: 31, size: 4.5, dur: '19s', delay: '-12s', driftX: '24px', tone: 'ice' },
-  { x: 38, size: 2.5, dur: '12s', delay: '-5s', driftX: '-14px', tone: 'cyan' },
-  { x: 45, size: 3.5, dur: '16s', delay: '-8s', driftX: '16px', tone: 'sapphire' },
-  { x: 52, size: 3, dur: '14s', delay: '-1s', driftX: '-18px', tone: 'ice' },
-  { x: 59, size: 4, dur: '18s', delay: '-10s', driftX: '20px', tone: 'cyan' },
-  { x: 66, size: 2.5, dur: '11s', delay: '-4s', driftX: '-15px', tone: 'sapphire' },
-  { x: 73, size: 4.5, dur: '20s', delay: '-13s', driftX: '22px', tone: 'ice' },
-  { x: 80, size: 3, dur: '15s', delay: '-7s', driftX: '-19px', tone: 'cyan' },
-  { x: 87, size: 3.5, dur: '16s', delay: '-11s', driftX: '15px', tone: 'sapphire' },
-  { x: 94, size: 2.5, dur: '12s', delay: '-3s', driftX: '-14px', tone: 'ice' },
-  { x: 15, size: 2, dur: '9.5s', delay: '-5s', driftX: '12px', tone: 'ice' },
-  { x: 42, size: 2, dur: '10.5s', delay: '-7s', driftX: '-12px', tone: 'cyan' },
-  { x: 69, size: 2, dur: '10s', delay: '-2s', driftX: '14px', tone: 'sapphire' },
-  { x: 89, size: 2, dur: '11.5s', delay: '-8s', driftX: '-10px', tone: 'ice' },
-];
+import { useEffect, useRef } from 'react';
 
 /**
- * Minimalist Deep-Ocean Bioluminescence (Yakamoz & Sapphire Abyss):
- * Clean dark midnight-ocean canvas with a centered breathing sapphire aura,
- * drifting translucent bioluminescent jellyfish, shimmering yakamoz current ribbons,
- * and rising electric-blue plankton motes.
+ * Pure Subtle Underwater Bioluminescent Ocean Effect (Canvas + SVG Water Caustics):
+ * No bubbles, no jellyfish, no stars — just an unmistakable, gentle underwater
+ * feeling with real-time flowing bioluminescent blue water ripples, shimmering
+ * yakamoz wave crests, and soft refracted underwater light caustics.
  */
 export function AmbientStarfield() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    let animId = 0;
+    let width = 0;
+    let height = 0;
+
+    // Render at a gentle internal resolution for silky-smooth, organic water softness & low CPU
+    const SCALE = 0.32;
+    let cw = 1;
+    let ch = 1;
+    let imgData: ImageData | null = null;
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      cw = Math.max(120, Math.floor(width * SCALE));
+      ch = Math.max(80, Math.floor(height * SCALE));
+      canvas.width = cw;
+      canvas.height = ch;
+      imgData = ctx.createImageData(cw, ch);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+
+    let t = 0;
+    const renderFrame = () => {
+      if (!imgData) return;
+      const data = imgData.data;
+
+      // Subtle, unmistakable underwater caustics + bioluminescent yakamoz water shimmer
+      for (let y = 0; y < ch; y++) {
+        const ny = y / ch;
+        // Underwater depth gradient: lighter sunlit/bioluminescent surface above, deeper ocean abyss below,
+        // plus a soft bioluminescent yakamoz glow along the lower water currents.
+        const surfaceDepth = Math.pow(1 - ny, 1.55);
+        const yakamozBand = Math.exp(-Math.pow((ny - 0.82) / 0.24, 2));
+
+        for (let x = 0; x < cw; x++) {
+          const nx = x / cw;
+
+          // Layered organic underwater caustic interference waves (domain-warped water refraction)
+          const wx = nx * 5.2 + Math.sin(ny * 4.4 + t * 0.42) * 0.45;
+          const wy = ny * 4.6 + Math.cos(nx * 3.8 - t * 0.36) * 0.42;
+
+          const w1 = Math.sin(wx * 2.6 + wy * 1.9 + t * 0.65);
+          const w2 = Math.sin(wx * 3.4 - wy * 2.8 - t * 0.52);
+          const w3 = Math.cos((wx + wy) * 3.9 + t * 0.48);
+
+          // Sharp caustic ridge lines (classic underwater swimming-pool / deep-ocean light web)
+          const causticRaw = 1 - Math.abs(w1 + w2 * 0.72 + w3 * 0.55) / 2.27;
+          const caustic = Math.pow(Math.max(0, causticRaw), 4.2);
+
+          // Flowing bioluminescent water wave crests (like glowing blue yakamoz ripples)
+          const ripple =
+            Math.sin(nx * 7.5 + ny * 3.2 - t * 0.78 + Math.sin(ny * 6.0 + t * 0.35) * 0.9) * 0.5 +
+            0.5;
+          const yakamozGlow = Math.pow(ripple, 5.0) * yakamozBand * 0.55;
+
+          // Combine gentle underwater lighting (kept dark & subtle so UI stays ultra-clean)
+          const intensity = caustic * (0.28 + surfaceDepth * 0.42) + yakamozGlow;
+
+          // Deep midnight ocean base + electric bioluminescent sapphire/cyan crests
+          const r = Math.min(255, Math.floor(3 + surfaceDepth * 6 + intensity * 68));
+          const g = Math.min(255, Math.floor(9 + surfaceDepth * 26 + intensity * 165));
+          const b = Math.min(255, Math.floor(22 + surfaceDepth * 52 + intensity * 245));
+
+          const idx = (y * cw + x) * 4;
+          data[idx] = r;
+          data[idx + 1] = g;
+          data[idx + 2] = b;
+          data[idx + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+
+      if (!prefersReduced) {
+        t += 0.022;
+        animId = window.requestAnimationFrame(renderFrame);
+      }
+    };
+
+    renderFrame();
+
+    return () => {
+      window.removeEventListener('resize', resize);
+      if (animId) window.cancelAnimationFrame(animId);
+    };
+  }, []);
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 overflow-hidden select-none bg-[#030712]"
+      className="pointer-events-none fixed inset-0 overflow-hidden select-none bg-[#030916]"
     >
-      {/* Subtle minimalist Gemini-style centered deep-ocean sapphire aura */}
-      <div className="animate-aurora absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[540px] w-[760px] rounded-full bg-blue-600/18 blur-[145px]" />
-      <div className="animate-aurora-alt absolute -top-28 left-1/3 h-[380px] w-[460px] rounded-full bg-sky-500/14 blur-[130px]" />
-      <div className="animate-aurora-alt absolute -bottom-24 right-1/4 h-[360px] w-[520px] rounded-full bg-indigo-600/14 blur-[135px]" />
-
-      {/* Delicate swaying underwater ocean light beam from above */}
-      <div
-        className="animate-caustic-sway absolute -top-24 left-[36%] h-[74vh] w-64 -rotate-6 bg-gradient-to-b from-sky-400/14 via-blue-500/6 to-transparent blur-3xl"
-        style={{ '--caustic-dur': '12s' } as CSSProperties}
+      {/* Real-time subtle underwater caustics & bioluminescent water ripple canvas */}
+      <canvas
+        ref={canvasRef}
+        className="h-full w-full object-cover opacity-72 blur-[1.5px] scale-[1.02]"
       />
 
-      {/* Ethereal Translucent Bioluminescent Jellyfish #1 (Right Deep Ocean) */}
-      <svg
-        viewBox="0 0 180 240"
-        fill="none"
-        className="animate-jelly-float absolute right-[8%] top-[14%] h-44 w-32 md:h-56 md:w-44 opacity-30"
-        style={{ '--jelly-dur': '15s' } as CSSProperties}
-      >
-        <defs>
-          <radialGradient id="jellyBell1" cx="50%" cy="35%" r="60%">
-            <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.85" />
-            <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#1d4ed8" stopOpacity="0.06" />
-          </radialGradient>
-          <linearGradient id="jellyTent1" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M28 84C28 42 56 18 90 18C124 18 152 42 152 84C135 94 114 90 90 94C66 90 45 94 28 84Z"
-          fill="url(#jellyBell1)"
-          stroke="#7dd3fc"
-          strokeOpacity="0.55"
-          strokeWidth="1.4"
-        />
-        <path
-          d="M52 72C60 50 74 36 90 36C106 36 120 50 128 72"
-          stroke="#e0f2fe"
-          strokeOpacity="0.45"
-          strokeWidth="1.2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M54 90C46 130 64 166 50 218M76 94C72 140 88 175 78 230M104 94C110 138 96 176 108 228M126 90C136 132 118 168 132 214"
-          stroke="url(#jellyTent1)"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
+      {/* Soft diagonal underwater sunlight/bioluminescence refraction shafts */}
+      <div
+        className="animate-caustic-sway absolute -top-24 left-[18%] h-[72vh] w-64 -rotate-12 bg-gradient-to-b from-sky-300/12 via-blue-500/5 to-transparent blur-3xl"
+        style={{ '--caustic-dur': '11s' } as React.CSSProperties}
+      />
+      <div
+        className="animate-caustic-sway absolute -top-28 right-[20%] h-[68vh] w-56 rotate-8 bg-gradient-to-b from-cyan-300/10 via-blue-600/4 to-transparent blur-3xl"
+        style={{ '--caustic-dur': '14s', animationDelay: '-5s' } as React.CSSProperties}
+      />
 
-      {/* Ethereal Translucent Bioluminescent Jellyfish #2 (Left Abyssal Drift) */}
-      <svg
-        viewBox="0 0 180 240"
-        fill="none"
-        className="animate-jelly-float-alt hidden sm:block absolute left-[12%] bottom-[16%] h-36 w-28 opacity-22"
-        style={{ '--jelly-dur': '19s', animationDelay: '-6s' } as CSSProperties}
-      >
-        <defs>
-          <radialGradient id="jellyBell2" cx="50%" cy="35%" r="60%">
-            <stop offset="0%" stopColor="#93c5fd" stopOpacity="0.78" />
-            <stop offset="55%" stopColor="#2563eb" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#1e3a8a" stopOpacity="0.05" />
-          </radialGradient>
-        </defs>
-        <path
-          d="M34 82C34 44 59 22 90 22C121 22 146 44 146 82C130 92 110 88 90 92C70 88 50 92 34 82Z"
-          fill="url(#jellyBell2)"
-          stroke="#60a5fa"
-          strokeOpacity="0.5"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M62 90C56 128 70 162 60 210M90 92C86 136 98 174 90 224M118 90C124 128 110 162 120 208"
-          stroke="#60a5fa"
-          strokeOpacity="0.38"
-          strokeWidth="1.3"
-          strokeLinecap="round"
-        />
-      </svg>
-
-      {/* Shimmering Yakamoz Electric-Blue Bioluminescent Shoreline Current Ribbon */}
-      <svg
-        viewBox="0 0 1440 240"
-        preserveAspectRatio="none"
-        className="animate-bio-wave absolute bottom-0 left-0 h-32 w-[124%] -ml-[12%] opacity-45"
-      >
-        <defs>
-          <linearGradient id="yakamozLine" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#1d4ed8" stopOpacity="0" />
-            <stop offset="28%" stopColor="#38bdf8" stopOpacity="0.65" />
-            <stop offset="52%" stopColor="#e0f2fe" stopOpacity="0.9" />
-            <stop offset="76%" stopColor="#3b82f6" stopOpacity="0.6" />
-            <stop offset="100%" stopColor="#1d4ed8" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="yakamozFill" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#030712" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0,120 C260,65 520,170 780,105 C1040,40 1240,150 1440,95 L1440,240 L0,240 Z"
-          fill="url(#yakamozFill)"
-        />
-        <path
-          d="M0,120 C260,65 520,170 780,105 C1040,40 1240,150 1440,95"
-          stroke="url(#yakamozLine)"
-          strokeWidth="2"
-          fill="none"
-        />
-        <path
-          d="M0,155 C300,115 580,195 880,140 C1120,95 1290,175 1440,135"
-          stroke="url(#yakamozLine)"
-          strokeOpacity="0.45"
-          strokeWidth="1.2"
-          fill="none"
-        />
-      </svg>
-
-      {/* Rising Electric-Blue Yakamoz Bioluminescent Plankton Motes */}
-      {YAKAMOZ_MOTES.map((m, idx) => (
-        <span
-          key={idx}
-          className={
-            m.tone === 'ice'
-              ? 'animate-bio-rise absolute bottom-[-20px] rounded-full bg-sky-100/95 shadow-[0_0_12px_3px_rgba(147,197,253,0.9)]'
-              : m.tone === 'cyan'
-                ? 'animate-bio-rise absolute bottom-[-20px] rounded-full bg-sky-400/90 shadow-[0_0_14px_3px_rgba(56,189,248,0.85)]'
-                : 'animate-bio-rise absolute bottom-[-20px] rounded-full bg-blue-400/90 shadow-[0_0_14px_3px_rgba(59,130,246,0.9)]'
-          }
-          style={
-            {
-              left: `${m.x}%`,
-              width: `${m.size}px`,
-              height: `${m.size}px`,
-              '--bio-dur': m.dur,
-              '--bio-delay': m.delay,
-              '--bio-drift': m.driftX,
-            } as CSSProperties
-          }
-        />
-      ))}
+      {/* Subtle dark vignette around edges so text & sidebar always stay crisp */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,transparent_18%,rgba(2,6,18,0.62)_100%)]" />
     </div>
   );
 }
