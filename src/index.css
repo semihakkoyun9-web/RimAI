@@ -48,48 +48,65 @@
     inset 0 -1px 0 0 rgba(94, 234, 212, 0.12);
 }
 
-/* Translucent yet high-readability frosted boxes inside tool views */
-.rim-tool-surface :is(div, section, article, li, label, form)[class*="rounded-2xl"][class*="border"],
-.rim-tool-surface :is(div, section, article, li, label, form)[class*="rounded-xl"][class*="border"] {
-  background-color: rgba(3, 20, 29, 0.76) !important;
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
-  border-color: rgba(94, 234, 212, 0.28) !important;
+/* Translucent yet high-readability frosted boxes inside ALL 17 tool sub-pages */
+.rim-tool-surface [class*="rounded-"][class*="border"],
+.rim-tool-surface [class*="rounded-"][class*="bg-white/"],
+.rim-tool-surface [class*="rounded-"][class*="bg-black/"],
+.rim-tool-surface [class*="rounded-"][class*="bg-slate-"] {
+  background-color: rgba(3, 20, 29, 0.88) !important;
+  border-color: rgba(94, 234, 212, 0.34) !important;
   box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(204, 251, 241, 0.16);
+    0 8px 22px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(204, 251, 241, 0.18);
+}
+
+.rim-tool-surface [class*="rounded-"][class*="bg-emerald-"] {
+  background-color: rgba(4, 40, 36, 0.90) !important;
+  border-color: rgba(52, 211, 153, 0.45) !important;
+}
+
+.rim-tool-surface [class*="rounded-"][class*="bg-rose-"] {
+  background-color: rgba(46, 12, 24, 0.90) !important;
+  border-color: rgba(251, 113, 133, 0.45) !important;
+}
+
+.rim-tool-surface [class*="rounded-"][class*="bg-amber-"] {
+  background-color: rgba(42, 28, 8, 0.90) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
 }
 
 .rim-tool-surface :is(input, textarea, select) {
-  background-color: rgba(2, 16, 24, 0.80) !important;
-  border-color: rgba(94, 234, 212, 0.28) !important;
-  color: #ffffff;
+  background-color: rgba(2, 16, 24, 0.90) !important;
+  border-color: rgba(94, 234, 212, 0.34) !important;
+  color: #ffffff !important;
 }
 
 .rim-tool-surface button[class*="border"] {
-  background-color: rgba(4, 26, 36, 0.74);
-  border-color: rgba(94, 234, 212, 0.28);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background-color: rgba(5, 28, 39, 0.88) !important;
+  border-color: rgba(94, 234, 212, 0.34) !important;
 }
 
 .rim-tool-surface button[class*="border"]:hover:not(:disabled) {
-  background-color: rgba(8, 42, 56, 0.86);
-  border-color: rgba(45, 212, 191, 0.5);
+  background-color: rgba(8, 44, 58, 0.94) !important;
+  border-color: rgba(45, 212, 191, 0.56) !important;
+}
+
+/* Keep outer tool sub-page header readable while panel stays transparent */
+.rim-tool-header {
+  background-color: rgba(3, 18, 27, 0.82);
+  border-bottom: 1px solid rgba(94, 234, 212, 0.22);
 }
 
 .glass-tile {
   background: linear-gradient(
     160deg,
-    rgba(4, 28, 38, 0.78) 0%,
-    rgba(2, 18, 26, 0.84) 100%
+    rgba(4, 28, 38, 0.86) 0%,
+    rgba(2, 18, 26, 0.90) 100%
   );
-  border-color: rgba(94, 234, 212, 0.30);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(94, 234, 212, 0.34);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(204, 251, 241, 0.26);
+    0 6px 18px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(204, 251, 241, 0.28);
 }
 
 .glass-tile:hover:not(:disabled) {

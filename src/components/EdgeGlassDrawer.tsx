@@ -963,16 +963,16 @@ export function EdgeGlassDrawer({
                       className="flex h-full w-1/2 flex-col overflow-hidden"
                     >
                       {activeTool && (
-                        <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5 border-b border-white/[0.08]">
+                        <div className="rim-tool-header flex shrink-0 items-center justify-between gap-2 px-4 py-2.5">
                           <button
                             type="button"
                             onClick={() => setActiveToolId(null)}
-                            className="min-h-[32px] inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-medium text-white transition-all hover:bg-white/15 active:scale-95 whitespace-nowrap"
+                            className="min-h-[32px] inline-flex items-center gap-1 rounded-full border border-teal-300/30 bg-[#041d29]/85 px-3 py-1 text-xs font-medium text-white transition-all hover:bg-[#083042] active:scale-95 whitespace-nowrap"
                           >
                             <ChevronLeft className="h-3.5 w-3.5" />
                             Geri
                           </button>
-                          <h2 className="truncate text-xs font-semibold tracking-[0.01em] text-white/95">
+                          <h2 className="truncate text-xs font-semibold tracking-[0.01em] text-white">
                             {activeTool.fullTitle}
                           </h2>
                           <div className="w-[54px] shrink-0" aria-hidden="true" />
