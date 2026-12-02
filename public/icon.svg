@@ -1,23 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="rimai-ring" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#67e8f9" />
-      <stop offset="50%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#3b82f6" />
+    <linearGradient id="rimIconGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stopColor="#e0f2fe" />
+      <stop offset="38%" stopColor="#38bdf8" />
+      <stop offset="75%" stopColor="#2563eb" />
+      <stop offset="100%" stopColor="#6366f1" />
     </linearGradient>
-    <linearGradient id="rimai-core" x1="20" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="55%" stop-color="#bae6fd" />
-      <stop offset="100%" stop-color="#38bdf8" />
-    </linearGradient>
-    <radialGradient id="rimai-glow" cx="50%" cy="45%" r="55%">
-      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.48" />
-      <stop offset="100%" stop-color="#071022" stop-opacity="1" />
+    <radialGradient id="rimIconBg" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stopColor="#0f2547" />
+      <stop offset="100%" stopColor="#030816" />
     </radialGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="18" fill="url(#rimai-glow)" />
-  <rect x="5.5" y="5.5" width="53" height="53" rx="16.5" stroke="url(#rimai-ring)" stroke-width="2.5" />
-  <path d="M15 21C19 14.5 26 11 34 11.5C43 12 50 18.5 51.5 27.5" stroke="#67e8f9" stroke-opacity="0.55" stroke-width="1.6" stroke-linecap="round" />
-  <path d="M21 46V19H34.5C39.8 19 43.5 22.2 43.5 27.2C43.5 31.1 41.1 33.9 37.3 34.9L44.5 46H38.1L31.7 35.6H26.4V46H21ZM26.4 31H33.9C36.6 31 38.2 29.6 38.2 27.3C38.2 25 36.6 23.6 33.9 23.6H26.4V31Z" fill="url(#rimai-core)" />
-  <circle cx="48" cy="17" r="3" fill="#67e8f9" />
+  <rect width="64" height="64" rx="18" fill="url(#rimIconBg)" />
+  <path d="M48 20A20 20 0 1 0 51.5 34" stroke="url(#rimIconGrad)" strokeWidth="3.2" strokeLinecap="round" />
+  <path d="M32 15C33.3 24.2 39.8 30.7 49 32C39.8 33.3 33.3 39.8 32 49C30.7 39.8 24.2 33.3 15 32C24.2 30.7 30.7 24.2 32 15Z" fill="url(#rimIconGrad)" />
+  <circle cx="32" cy="32" r="3" fill="#f0f9ff" />
+  <circle cx="50" cy="21.5" r="2.5" fill="#7dd3fc" />
 </svg>
