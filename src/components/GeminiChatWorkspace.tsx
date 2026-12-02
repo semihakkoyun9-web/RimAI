@@ -316,6 +316,7 @@ export function GeminiChatWorkspace({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'settings' | 'extension' | 'pwa'>('none');
+  const [keyboardLiftPx, setKeyboardLiftPx] = useState(0);
   const historySearchRef = useRef<HTMLInputElement>(null);
 
   const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
@@ -521,10 +522,26 @@ export function GeminiChatWorkspace({
     window.addEventListener('keydown', onGlobalKey);
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     document.addEventListener('mousedown', onDocPointerDown);
+
+    // Keep mobile page & header pinned when virtual keyboard opens; lift only the chat composer
+    const vv = window.visualViewport;
+    const syncViewportForKeyboard = () => {
+      if (!vv) return;
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      const lift = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setKeyboardLiftPx(lift > 40 ? lift : 0);
+    };
+    vv?.addEventListener('resize', syncViewportForKeyboard);
+    vv?.addEventListener('scroll', syncViewportForKeyboard);
+
     return () => {
       window.removeEventListener('keydown', onGlobalKey);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       document.removeEventListener('mousedown', onDocPointerDown);
+      vv?.removeEventListener('resize', syncViewportForKeyboard);
+      vv?.removeEventListener('scroll', syncViewportForKeyboard);
     };
   }, []);
 
@@ -1419,7 +1436,7 @@ export function GeminiChatWorkspace({
   );
 
   return (
-    <div className="relative flex h-dvh w-screen overflow-hidden bg-[#070f1f] text-white">
+    <div className="fixed inset-0 flex h-dvh w-screen overflow-hidden bg-[#070f1f] text-white">
       <AmbientStarfield />
 
       {/* Desktop Collapsible Left Sidebar (Spring Animated Width) */}
@@ -1768,7 +1785,10 @@ export function GeminiChatWorkspace({
           )}
 
           {/* Smart Multi-line Input + Orbiting Beam + Floating Sparkles + Rim Model Picker */}
-          <div className="shrink-0 px-2.5 sm:px-4 pb-4 md:pb-5 pt-1">
+          <div
+            style={keyboardLiftPx > 0 ? { paddingBottom: `${keyboardLiftPx + 14}px` } : undefined}
+            className="shrink-0 px-2.5 sm:px-4 pb-4 md:pb-5 pt-1 transition-[padding] duration-200 ease-out"
+          >
             <div className="mx-auto w-full max-w-3xl flex flex-col gap-2">
               {activeThread.messages.length === 0 && errorMsg && (
                 <div className="rounded-2xl border border-rose-400/35 bg-rose-500/15 px-4 py-3 text-xs text-rose-100">

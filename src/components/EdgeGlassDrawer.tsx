@@ -979,7 +979,7 @@ export function EdgeGlassDrawer({
                         </div>
                       )}
 
-                      <div className="flex-1 overflow-y-auto px-4 py-3.5">
+                      <div className="rim-tool-surface flex-1 overflow-y-auto px-4 py-3.5">
                         {mountedTools['ad-blocker'] && (
                           <div className={activeToolId === 'ad-blocker' ? 'block' : 'hidden'}>
                             <AdBlockerTool />
