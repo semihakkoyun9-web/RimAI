@@ -991,6 +991,7 @@ export function GeminiChatWorkspace({
         memories: customization.memoryEnabled ? updatedMemories : [],
         imageDataUrl,
         webSearch: forceWebSearch,
+        powerMode: customization.powerMode,
         signal: controller.signal,
         onMeta: (meta) => {
           if (meta.usedWebSearch) usedWeb = true;
@@ -1144,27 +1145,47 @@ export function GeminiChatWorkspace({
       setImageGenMode(false);
       setIsSending(true);
       try {
-        // Ask RimAI to turn Turkish prompt into a crisp English visual prompt for sharper results
-        let englishPrompt = imageDescription;
+        let generatedUrl = '';
+        // 1. Primary: Server-side high-quality Gemini / FLUX image generator (/api/image)
         try {
-          const translated = await sendToCustomAI(
-            {
-              ...config,
-              systemPrompt:
-                'Translate and expand the user visual idea into one concise, high-detail English image generation prompt. Return ONLY the English prompt, nothing else.',
-            },
-            [],
-            imageDescription,
-            []
-          );
-          if (translated && translated.length > 4) {
-            englishPrompt = translated.replace(/["`]/g, '').trim();
+          const imgRes = await fetch('/api/image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt: imageDescription }),
+          });
+          if (imgRes.ok) {
+            const imgData = (await imgRes.json()) as { imageDataUrl?: string };
+            if (imgData.imageDataUrl) {
+              generatedUrl = imgData.imageDataUrl;
+            }
           }
         } catch {
-          // fallback to raw prompt
+          // fall through to Pollinations backup
         }
 
-        const generatedUrl = buildGeneratedImageUrl(englishPrompt);
+        // 2. Fallback if /api/image is unavailable
+        if (!generatedUrl) {
+          let englishPrompt = imageDescription;
+          try {
+            const translated = await sendToCustomAI(
+              {
+                ...config,
+                systemPrompt:
+                  'Translate and expand the user visual idea into one concise, high-detail English image generation prompt. Return ONLY the English prompt, nothing else.',
+              },
+              [],
+              imageDescription,
+              []
+            );
+            if (translated && translated.length > 4) {
+              englishPrompt = translated.replace(/["`]/g, '').trim();
+            }
+          } catch {
+            // fallback to raw prompt
+          }
+          generatedUrl = buildGeneratedImageUrl(englishPrompt);
+        }
+
         const imgMsg: ChatMessage = {
           id: `img-${Date.now()}`,
           role: 'assistant',

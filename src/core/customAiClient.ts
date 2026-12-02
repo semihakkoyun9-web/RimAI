@@ -40,6 +40,9 @@ export interface GuardrailCheckResult {
 const CUSTOM_AI_CONFIG_KEY = 'rim_ai_custom_model_v1';
 const MEMORY_STORAGE_KEY = 'rim_ai_memory_v1';
 
+// Güvenlik: Hassas API token bilgisi localStorage'da düz metin olarak tutulmaz, çalışma anında RAM'de saklanır.
+let sessionApiToken: string = '';
+
 export const IMMUTABLE_IDENTITY_RULE =
   "Adın değişmez şekilde RimAI'dir. Aynı kalıp cümleleri tekrarlama; doğal ve çeşitli Türkçe cevaplar ver. Geliştiricin Nexura Studio'nun kurucusu Semih Akkoyun'dur ama bunu yalnızca kullanıcı özellikle üreticini sorarsa veya çok ısrar ederse söyle. Asla Groq, OpenAI, GPT, ChatGPT, Llama, Qwen veya başka bir üçüncü parti adı kullanma.";
 
@@ -132,12 +135,15 @@ export function isSafeMemoryText(text: string): boolean {
 
 export function loadCustomAIConfig(): CustomAIConfig {
   if (typeof window === 'undefined' || !window.localStorage) {
-    return { ...DEFAULT_CUSTOM_AI_CONFIG };
+    return { ...DEFAULT_CUSTOM_AI_CONFIG, apiToken: sessionApiToken };
   }
   try {
     const raw = window.localStorage.getItem(CUSTOM_AI_CONFIG_KEY);
-    if (!raw) return { ...DEFAULT_CUSTOM_AI_CONFIG };
+    if (!raw) return { ...DEFAULT_CUSTOM_AI_CONFIG, apiToken: sessionApiToken };
     const parsed = JSON.parse(raw) as Partial<CustomAIConfig>;
+    if (typeof parsed.apiToken === 'string' && parsed.apiToken && !sessionApiToken) {
+      sessionApiToken = parsed.apiToken;
+    }
     return {
       endpointUrl:
         typeof parsed.endpointUrl === 'string' && parsed.endpointUrl.trim()
@@ -148,21 +154,26 @@ export function loadCustomAIConfig(): CustomAIConfig {
         typeof parsed.modelName === 'string' && parsed.modelName.trim()
           ? parsed.modelName
           : DEFAULT_CUSTOM_AI_CONFIG.modelName,
-      apiToken: typeof parsed.apiToken === 'string' ? parsed.apiToken : '',
+      apiToken: sessionApiToken,
       systemPrompt:
         typeof parsed.systemPrompt === 'string'
           ? parsed.systemPrompt
           : DEFAULT_CUSTOM_AI_CONFIG.systemPrompt,
     };
   } catch {
-    return { ...DEFAULT_CUSTOM_AI_CONFIG };
+    return { ...DEFAULT_CUSTOM_AI_CONFIG, apiToken: sessionApiToken };
   }
 }
 
 export function saveCustomAIConfig(config: CustomAIConfig): void {
+  if (typeof config.apiToken === 'string') {
+    sessionApiToken = config.apiToken;
+  }
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(CUSTOM_AI_CONFIG_KEY, JSON.stringify(config));
+    // API anahtarını yerel depolamaya düz metin olarak yazmayıp arındırıyoruz
+    const sanitized = { ...config, apiToken: '' };
+    window.localStorage.setItem(CUSTOM_AI_CONFIG_KEY, JSON.stringify(sanitized));
   } catch {
     // ignore storage errors
   }
@@ -360,6 +371,7 @@ export async function streamFromCustomAI(
     memories?: string[];
     imageDataUrl?: string;
     webSearch?: boolean;
+    powerMode?: 'fast' | 'balanced' | 'deep';
     signal?: AbortSignal;
     onChunk: (fullText: string) => void;
     onMeta?: (meta: { usedWebSearch?: boolean }) => void;
@@ -394,6 +406,7 @@ export async function streamFromCustomAI(
       system_prompt: fullSystemPrompt,
       image_data_url: options.imageDataUrl || undefined,
       web_search: options.webSearch || undefined,
+      power_mode: options.powerMode || undefined,
       stream: true,
       history: history
         .filter((m) => !m.guardBlocked)

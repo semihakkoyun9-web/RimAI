@@ -214,6 +214,13 @@ export async function saveCloudUserData(
               ? thread.messages.slice(-40).map((m) => {
                   const copy = { ...m };
                   delete copy.attachmentPreviewUrl;
+                  if (
+                    typeof copy.generatedImageUrl === 'string' &&
+                    copy.generatedImageUrl.startsWith('data:') &&
+                    copy.generatedImageUrl.length > 60000
+                  ) {
+                    delete copy.generatedImageUrl;
+                  }
                   return copy;
                 })
               : [],
