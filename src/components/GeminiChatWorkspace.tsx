@@ -955,9 +955,33 @@ export function GeminiChatWorkspace({
     }
 
     const customizationPrompt = buildCustomizationPrompt(customization, user?.name);
+
+    // Lightweight Notebook RAG: attach up to 3 relevant personal notes from RimAI Not Defteri
+    const queryWords = userPrompt
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+    const relevantNotes =
+      notes.length > 0
+        ? notes
+            .map((n) => {
+              const hay = `${n.title} ${n.content}`.toLowerCase();
+              const hits = queryWords.reduce((acc, w) => (hay.includes(w) ? acc + 1 : acc), 0);
+              return { note: n, hits };
+            })
+            .filter((x) => x.hits > 0 || /notlarım|not defter/i.test(userPrompt))
+            .sort((a, b) => b.hits - a.hits)
+            .slice(0, 3)
+            .map((x) => `- ${x.note.title}: ${x.note.content.slice(0, 260)}`)
+        : [];
+    const notesBlock =
+      relevantNotes.length > 0
+        ? `\n\n[KULLANICININ NOT DEFTERİNDEN İLGİLİ NOTLAR]\n${relevantNotes.join('\n')}`
+        : '';
+
     const effectiveConfig: CustomAIConfig = {
       ...config,
-      systemPrompt: `${config.systemPrompt}\n${customizationPrompt}`.trim(),
+      systemPrompt: `${config.systemPrompt}\n${customizationPrompt}${notesBlock}`.trim(),
     };
 
     const replyId = `a-${Date.now()}`;
@@ -1146,44 +1170,38 @@ export function GeminiChatWorkspace({
       setIsSending(true);
       try {
         let generatedUrl = '';
-        // 1. Primary: Server-side high-quality Gemini / FLUX image generator (/api/image)
+        let imageError = '';
+        // Primary: Server-side fast FLUX.1-schnell (Cloudflare / HF / Gemini) via /api/image
         try {
           const imgRes = await fetch('/api/image', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ prompt: imageDescription }),
           });
-          if (imgRes.ok) {
-            const imgData = (await imgRes.json()) as { imageDataUrl?: string };
-            if (imgData.imageDataUrl) {
-              generatedUrl = imgData.imageDataUrl;
-            }
+          const imgData = (await imgRes.json().catch(() => ({}))) as {
+            imageDataUrl?: string;
+            error?: string;
+          };
+          if (imgRes.ok && imgData.imageDataUrl) {
+            generatedUrl = imgData.imageDataUrl;
+          } else if (imgData.error) {
+            imageError = imgData.error;
           }
         } catch {
-          // fall through to Pollinations backup
+          imageError = 'Görsel servisine ulaşılamadı.';
         }
 
-        // 2. Fallback if /api/image is unavailable
+        // Only fall back to Pollinations if /api/image returned no key error (offline/local dev)
+        if (!generatedUrl && !imageError) {
+          generatedUrl = buildGeneratedImageUrl(imageDescription);
+        }
+
         if (!generatedUrl) {
-          let englishPrompt = imageDescription;
-          try {
-            const translated = await sendToCustomAI(
-              {
-                ...config,
-                systemPrompt:
-                  'Translate and expand the user visual idea into one concise, high-detail English image generation prompt. Return ONLY the English prompt, nothing else.',
-              },
-              [],
-              imageDescription,
-              []
-            );
-            if (translated && translated.length > 4) {
-              englishPrompt = translated.replace(/["`]/g, '').trim();
-            }
-          } catch {
-            // fallback to raw prompt
-          }
-          generatedUrl = buildGeneratedImageUrl(englishPrompt);
+          setErrorMsg(
+            imageError ||
+              'Görsel üretilemedi. Vercel ortam değişkenlerine CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN veya HF_TOKEN ekle.'
+          );
+          return;
         }
 
         const imgMsg: ChatMessage = {
