@@ -90,6 +90,7 @@ import {
   parseChatAttachment,
   type ParsedAttachment,
 } from '../core/fileAttachmentParser';
+import { speakNaturalTurkish, stopNaturalSpeech } from '../core/naturalTts';
 import { AmbientStarfield } from './AmbientStarfield';
 import { ChatMessageRenderer } from './ChatMessageRenderer';
 import { RimAILogo } from './RimAILogo';
@@ -378,6 +379,7 @@ export function GeminiChatWorkspace({
   });
   const [overlayNotice, setOverlayNotice] = useState<string | null>(null);
 
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -529,7 +531,13 @@ export function GeminiChatWorkspace({
   }, [firebaseEnabled, user?.id, user?.email]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = chatScrollRef.current;
+    if (!el) return;
+    const raf = window.requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [activeThread?.messages.length, isSending]);
 
   useEffect(() => {
@@ -590,7 +598,7 @@ export function GeminiChatWorkspace({
   useEffect(() => {
     return () => {
       try {
-        window.speechSynthesis?.cancel();
+        stopNaturalSpeech();
         recognitionRef.current?.stop();
       } catch {
         // ignore
@@ -745,20 +753,17 @@ export function GeminiChatWorkspace({
   };
 
   const handleSpeakMessage = (msg: ChatMessage) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined') return;
     if (speakingMsgId === msg.id) {
-      window.speechSynthesis.cancel();
+      stopNaturalSpeech();
       setSpeakingMsgId(null);
       return;
     }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(msg.content.replace(/[`*_#]/g, ''));
-    utter.lang = 'tr-TR';
-    utter.rate = 1.04;
-    utter.onend = () => setSpeakingMsgId(null);
-    utter.onerror = () => setSpeakingMsgId(null);
     setSpeakingMsgId(msg.id);
-    window.speechSynthesis.speak(utter);
+    void speakNaturalTurkish(msg.content, {
+      onEnd: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null),
+    });
   };
 
   const startLiveListening = () => {
@@ -800,7 +805,7 @@ export function GeminiChatWorkspace({
       setLiveVoiceMode(false);
       liveVoiceRef.current = false;
       recognitionRef.current?.stop();
-      window.speechSynthesis?.cancel();
+      stopNaturalSpeech();
       setIsListening(false);
     } else {
       setLiveVoiceMode(true);
@@ -1066,16 +1071,16 @@ export function GeminiChatWorkspace({
         )
       );
 
-      // In Live Voice Mode, speak the answer aloud and automatically resume listening
-      if (liveVoiceRef.current && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(finalContent.replace(/[`*_#]/g, ''));
-        utter.lang = 'tr-TR';
-        utter.rate = 1.05;
-        utter.onend = () => {
-          if (liveVoiceRef.current) startLiveListening();
-        };
-        window.speechSynthesis.speak(utter);
+      // In Live Voice Mode, speak the answer aloud with natural Turkish voice and resume listening
+      if (liveVoiceRef.current) {
+        void speakNaturalTurkish(finalContent, {
+          onEnd: () => {
+            if (liveVoiceRef.current) startLiveListening();
+          },
+          onError: () => {
+            if (liveVoiceRef.current) startLiveListening();
+          },
+        });
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
@@ -1813,7 +1818,10 @@ export function GeminiChatWorkspace({
               </div>
             </div>
           ) : (
-            <div className="no-scrollbar flex-1 overflow-y-auto px-4 pr-7 py-6">
+            <div
+              ref={chatScrollRef}
+              className="no-scrollbar [overflow-anchor:none] flex-1 overflow-y-auto px-4 pr-7 py-6"
+            >
               <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
                 {activeThread.messages.map((msg) => (
                   <div
